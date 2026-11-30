@@ -14,6 +14,8 @@
 | `db/songs.jsonl` | claude.ai 차트 아티팩트 데이터베이스의 songs 컬렉션을 내보낸 것(한 줄에 한 곡, `db_list` 결과 줄 그대로) |
 | `db/meta.json` | `{"weekStart": "집계 중인 주의 월요일"}` (데이터베이스 meta/state의 weekStart) |
 | `scripts/build_charts.py` | 위 두 파일로 새로 마감된 주의 차트 파일과 index.json을 만든다 |
+| `scripts/make_cards.py` | 차트 파일로 인스타그램 카드 뉴스(1080×1350)와 투표용 스토리(1080×1920) PNG, 게시 문안을 만든다. 템플릿은 `scripts/cards/card.html`. 플레이라이트와 크로미움 필요 |
+| `site/cards/<주>/` | 위 도구의 결과. orgelchart.com/cards/ 에서 휴대폰으로 내려받음(메뉴에 없음, 검색 제외). 최근 8주만 남김 |
 
 데이터의 원본은 claude.ai 차트 아티팩트(운영자 작업대)의 데이터베이스다. 이 저장소는 매주 그 내용을 받아 공개용 파일을 만든다.
 
@@ -23,7 +25,8 @@
 2. songs 컬렉션 전체를 `db/songs.jsonl`에, meta/state의 weekStart를 `db/meta.json`에 쓴다
 3. `python3 scripts/build_charts.py --expect <데이터베이스 곡 수>`
    - 곡 수가 다르거나, 이미 발표한 주의 숫자가 지난 커밋과 다르면 멈춘다(옮겨 적다 생긴 실수를 잡으려고)
-4. `main`에 커밋하고 올리면 네티파이가 정식 배포한다(15크레딧)
+4. `python3 scripts/make_cards.py` (실패해도 차트 갱신은 계속)
+5. `main`에 커밋하고 올리면 네티파이가 정식 배포한다(15크레딧)
 
 ## 규칙 요약 (자세한 것은 오르골차트_정리.md, 사이트의 /about/)
 

@@ -1,0 +1,18 @@
+{
+ "weeks": [
+  {
+   "week": "2026-11-23",
+   "name": "2026년 11월 넷째 주",
+   "pilot": true,
+   "files": [
+    "01-cover.png",
+    "02-top1-10.png",
+    "03-top11-20.png",
+    "04-new.png",
+    "05-creators.png",
+    "06-outro.png",
+    "story-poll.png"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>인스타그램 카드 — 오르골 차트</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css">
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin:16px 0 0}
+.grid figure{margin:0;display:grid;gap:8px}
+.grid img{width:100%;height:auto;border-radius:10px;border:1px solid var(--line);display:block}
+.grid figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.cap{width:100%;min-height:260px;font:15px/1.6 'Noto Sans KR',sans-serif;white-space:pre-wrap}
+.wkh{margin:40px 0 4px}
+.older{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+</style>
+</head>
+<body>
+<header class="top band"><div class="wrap">
+<div class="mast">
+<a class="logo" href="/"><h1>오르골 차트</h1><p class="sub">인스타그램 카드 (운영자용, 검색 제외)</p></a>
+<nav aria-label="사이트 메뉴"><ul class="nav"><li><a href="/">차트</a></li><li><a href="/about/">차트 안내</a></li><li><a href="/submit/">곡 투고</a></li></ul></nav>
+</div>
+</div></header>
+<main>
+<section class="band"><div class="wrap guide" id="out" style="max-width:1240px"><p class="lead">카드를 불러오는 중입니다.</p></div></section>
+</main>
+<script src="/assets/orgel.js"></script>
+<script>
+(async () => {
+const {esc, getJSON, toast} = window.Orgel;
+const out = document.getElementById("out");
+let idx;
+try { idx = await getJSON("/cards/index.json"); } catch (_) { out.innerHTML = '<p class="lead">아직 만든 카드가 없습니다.</p>'; return; }
+const weeks = idx.weeks || [];
+if (!weeks.length) { out.innerHTML = '<p class="lead">아직 만든 카드가 없습니다.</p>'; return; }
+const want = new URLSearchParams(location.search).get("w");
+const wk = weeks.find(x => x.week === want) || weeks[0];
+const base = `/cards/${wk.week}/`;
+let cap = "";
+try { cap = await (await fetch(base + "caption.txt", {cache: "no-cache"})).text(); } catch (_) {}
+const NAMES = {"01-cover": "1. 표지", "02-top1-10": "2. 종합 1–10위", "03-top11-20": "3. 종합 11–20위", "04-new": "4. 신곡 차트", "05-creators": "5. 창작자 차트", "06-outro": "6. 마지막 장", "story-poll": "스토리 투표"};
+const label = f => NAMES[f.replace(/\.png$/, "")] || f;
+out.innerHTML = `<h2>${esc(wk.name)}${wk.pilot ? " (시범)" : ""} 카드</h2>
+<p class="lead" style="margin-bottom:0">휴대폰에서는 그림을 길게 눌러 저장하세요. 카드 뉴스는 순서대로 올리고, '스토리 투표' 그림은 스토리에 올린 뒤 투표 스티커를 아래 빈자리에 붙입니다.</p>
+<div class="grid">${wk.files.map(f => `<figure><a href="${esc(base + f)}" target="_blank" rel="noopener"><img src="${esc(base + f)}" alt="${esc(label(f))}" loading="lazy"></a><figcaption><span>${esc(label(f))}</span><a class="btn" style="min-height:36px;padding:0 12px;font-size:13px" href="${esc(base + f)}" download="orgelchart-${esc(wk.week)}-${esc(f)}">내려받기</a></figcaption></figure>`).join("")}</div>
+<h3 class="wkh">게시 문안</h3>
+<textarea class="cap" id="cap" readonly>${esc(cap)}</textarea>
+<p class="acts" style="margin-top:8px"><button class="btn solid" id="copy" type="button">문안 복사</button></p>
+${weeks.length > 1 ? `<h3 class="wkh">다른 주</h3><div class="older">${weeks.filter(x => x !== wk).map(x => `<a class="btn" href="/cards/?w=${esc(x.week)}">${esc(x.name)}</a>`).join("")}</div>` : ""}`;
+document.getElementById("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(cap); toast("복사했습니다"); }
+  catch (_) { const t = document.getElementById("cap"); t.select(); toast("선택된 글을 길게 눌러 복사해 주세요"); }
+});
+})();
+</script>
+</body>
+</html>
