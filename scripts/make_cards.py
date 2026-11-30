@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """오르골 차트 인스타그램 이미지 만들기.
 
-site/data/charts/<주>.json 으로 카드 뉴스(1080×1350)와 투표용 스토리(1080×1920)를 PNG로 만들고,
+site/data/charts/<주>.json 으로 카드 뉴스(1080×1350)를 PNG로 만들고(투표용 스토리 1080×1920은 --poll일 때만, 지금은 보류),
 게시 문안(caption.txt)을 함께 쓴다. 결과는 site/cards/<주>/ 에 저장되고,
 orgelchart.com/cards/ (메뉴에 없음, 검색 제외)에서 휴대폰으로 내려받을 수 있다.
 
@@ -29,14 +29,26 @@ DATA = ROOT / "site" / "data"
 OUT = ROOT / "site" / "cards"
 # 파일 이름은 영문으로(주소와 윈도 호환), 한국어 이름은 site/cards/index.html이 붙인다
 ORD = {"cover": "01-cover", "all-1": "02-top1-10", "all-2": "03-top11-20", "new": "04-new", "creators": "05-creators",
-       "outro": "06-outro", "story": "story-poll"}
+       "submit": "06-submit", "outro": "07-outro"}
+POLL = 4        # 인스타그램 투표 스티커 선택지 수
+POLL_MAX = 12   # 스토리 투표에 넣을 창작자 대표곡 수(4곡씩 최대 3장)
+OPT_LEN = 20    # 투표 선택지 글자 수(넘으면 줄임)
+
+
+def poll_songs(c: dict) -> list[dict]:
+    """창작자마다 대표곡 1곡. 순위 없는 창작자(운영자 참여·기업 홍보곡)는 뺀다."""
+    return [e["best"] for e in c.get("creators", []) if e.get("rank")][:POLL_MAX]
+
+
+def short(t: str, n: int = OPT_LEN) -> str:
+    return t if len(t) <= n else t[: n - 1] + "…"
 
 
 def md(s: str) -> str:
     return f"{int(s[5:7])}월 {int(s[8:10])}일"
 
 
-def slides_for(c: dict) -> list[str]:
+def slides_for(c: dict, poll: bool = False) -> list[str]:
     ranked = [r for r in c["all"] if r.get("rank")]
     out = ["cover", "all-1"]
     if len(ranked) > 10:
@@ -45,21 +57,27 @@ def slides_for(c: dict) -> list[str]:
         out.append("new")
     if c.get("creators"):
         out.append("creators")
-    out += ["outro", "story"]
+    out += ["submit", "outro"]
+    if poll:  # 스토리 투표는 보류(2026-11-30). --poll을 붙일 때만 만든다
+        pages = max(1, -(-len(poll_songs(c)) // POLL))
+        out += [f"story-{i}" for i in range(1, pages + 1)]
     return out
 
 
-def caption(c: dict) -> str:
+def caption(c: dict, poll: bool = False) -> str:
     pilot = " (시범)" if c.get("pilot") else ""
     ranked = [r for r in c["all"] if r.get("rank")][:5]
     lines = [f"🎵 오르골 차트 {c['name']}{pilot} · {md(c['week'])} – {md(c['end'])}", ""]
     lines += [f"{r['rank']}위 「{r['title']}」 {r['artist']}" for r in ranked]
     lines += ["", "전체 순위와 듣기 링크: orgelchart.com (프로필 링크)", "곡 투고: orgelchart.com/submit",
-              "", "순위는 그 주에 늘어난 유튜브 조회수로만 매깁니다. 좋아요와 투표는 순위에 넣지 않습니다.",
               "", "#오르골차트 #AI음악 #AI노래 #수노 #SunoAI #주간차트"]
-    cands = [r for r in c["all"] if r.get("rank")][:4]
-    lines += ["", "— 스토리 투표 선택지 (투표 스티커에 붙여 넣기) —"]
-    lines += [f"{i + 1}. {r['title']}" for i, r in enumerate(cands)]
+    if not poll:
+        return "\n".join(lines) + "\n"
+    songs = poll_songs(c)
+    pages = max(1, -(-len(songs) // POLL))
+    lines += ["", f"— 스토리 투표 선택지: {pages}장, 장마다 투표 스티커 하나 —", "질문: 이번 주 가장 좋았던 곡은?"]
+    for p in range(pages):
+        lines += ["", f"[{p + 1}/{pages}]"] + [f"{p * POLL + i + 1}. {short(r['title'])}" for i, r in enumerate(songs[p * POLL:(p + 1) * POLL])]
     return "\n".join(lines) + "\n"
 
 
@@ -87,16 +105,18 @@ def render(week: str, slides: list[str], dest: Path) -> list[Path]:
         with sync_playwright() as p:
             b = p.chromium.launch()
             for s in slides:
-                h = 1920 if s == "story" else 1350
+                story = s.startswith("story-")
+                h = 1920 if story else 1350
                 pg = b.new_page(viewport={"width": 1080, "height": h}, device_scale_factor=1)
-                pg.goto(f"{base}?w={week}&s={s}", wait_until="networkidle")
+                url = f"{base}?w={week}&s=story&p={s.split('-')[1]}" if story else f"{base}?w={week}&s={s}"
+                pg.goto(url, wait_until="networkidle")
                 pg.wait_for_function("document.body.dataset.ready", timeout=30000)
                 st = pg.evaluate("document.body.dataset.ready")
                 if st != "1":
                     err = pg.evaluate("document.body.dataset.err || ''")
                     raise SystemExit(f"멈춤: {s} 카드를 그리지 못했습니다 ({st}) {err}. "
                                      "글꼴(fonts.googleapis.com)에 연결되는지 확인하세요.")
-                f = dest / f"{ORD[s]}.png"
+                f = dest / (f"story-poll-{s.split('-')[1]}.png" if story else f"{ORD[s]}.png")
                 pg.screenshot(path=str(f), clip={"x": 0, "y": 0, "width": 1080, "height": h})
                 files.append(f)
                 pg.close()
@@ -124,6 +144,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--week", help="주 월요일 (YYYY-MM-DD). 없으면 가장 최근 주")
     ap.add_argument("--keep", type=int, default=8, help="site/cards에 남길 주 수")
+    ap.add_argument("--poll", action="store_true", help="스토리 투표 그림도 만든다(지금은 보류 중)")
     a = ap.parse_args(argv)
     week = a.week or json.loads((DATA / "index.json").read_text(encoding="utf-8")).get("latest")
     if not week:
@@ -138,8 +159,8 @@ def main(argv=None) -> int:
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
-    files = render(week, slides_for(c), dest)
-    (dest / "caption.txt").write_text(caption(c), encoding="utf-8")
+    files = render(week, slides_for(c, a.poll), dest)
+    (dest / "caption.txt").write_text(caption(c, a.poll), encoding="utf-8")
     (dest / "meta.json").write_text(json.dumps({"name": c["name"], "pilot": c.get("pilot", False)}, ensure_ascii=False) + "\n",
                                     encoding="utf-8")
     update_index(a.keep)

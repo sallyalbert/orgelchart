@@ -54,17 +54,27 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .sc span{font-size:21px;color:var(--mut)}
 .list .foot{color:var(--mut)}
 /* 마지막 장 */
-.outro{padding:72px}
-.outro h1{margin-top:120px;font-size:96px;line-height:1.08}
-.outro p{font-size:38px;line-height:1.55;margin-top:36px;font-weight:700}
-.outro .url{margin-top:56px;display:inline-block;background:#fff;color:var(--red);border-radius:20px;padding:22px 34px;font-size:46px;font-weight:900}
-.outro .note{position:absolute;left:72px;right:72px;bottom:150px;font-size:28px;font-weight:400;color:var(--cream);line-height:1.6}
+.outro{padding:0 96px;display:flex;flex-direction:column;justify-content:center}
+.outro h1{font-size:104px;line-height:1.1}
+.outro p{font-size:44px;margin-top:40px;font-weight:700;color:var(--cream)}
+.outro .url{margin-top:64px;align-self:flex-start;background:#fff;color:var(--red);border-radius:22px;padding:24px 40px;font-size:54px;font-weight:900}
+/* 투고 */
+.sub{padding:0 96px;display:flex;flex-direction:column;justify-content:center}
+.sub h1{font-size:96px;line-height:1.1}
+.sub .lead{font-size:40px;line-height:1.5;font-weight:700;color:var(--cream);margin-top:28px}
+.chk{list-style:none;padding:0;margin-top:44px;display:grid;gap:18px}
+.chk li{font-size:38px;font-weight:700;padding-left:58px;position:relative}
+.chk li::before{content:"✓";position:absolute;left:0;top:-2px;width:42px;height:42px;border-radius:50%;background:var(--sun);color:var(--red);display:grid;place-items:center;font-size:28px;font-weight:900}
+.sub .rule{margin-top:44px;background:rgba(0,0,0,.18);border-radius:20px;padding:24px 28px;font-size:32px;line-height:1.5}
+.sub .rule b{color:var(--sun)}
+.sub .url{margin-top:44px;align-self:flex-start;background:#fff;color:var(--red);border-radius:22px;padding:22px 36px;font-size:50px;font-weight:900}
 /* 스토리 */
 .st{padding:290px 72px 0}
 .st .k{font-size:34px;font-weight:700;color:var(--cream)}
 .st h1{font-size:104px;line-height:1.08;margin-top:24px}
-.cands{list-style:none;padding:0;margin-top:64px;display:grid;gap:22px}
-.cand{display:grid;grid-template-columns:72px 96px minmax(0,1fr);gap:24px;align-items:center;background:rgba(255,255,255,.1);border-radius:24px;padding:18px 26px}
+.st .pg{display:inline-block;margin-top:28px;border:3px solid var(--cream);color:var(--cream);border-radius:999px;padding:2px 20px;font-size:30px;font-weight:700}
+.cands{list-style:none;padding:0;margin-top:44px;display:grid;gap:22px}
+.cand{display:grid;grid-template-columns:92px 96px minmax(0,1fr);gap:24px;align-items:center;background:rgba(255,255,255,.1);border-radius:24px;padding:18px 26px}
 .cand .num{font-size:64px;color:var(--sun);text-align:center}
 .cand svg{width:96px;height:96px;display:block}
 .cand b{display:block;font-size:42px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -117,11 +127,19 @@ if (s === "cover") {
 } else if (s === "creators") {
   const rows = c.creators.slice(0, 10);
   html = listCard(s, "창작자 차트", rows, crow);
+} else if (s === "submit") {
+  const rule = c.pilot
+    ? "2027년 1월 정식 운영부터 <b>투고한 창작자는 종합 차트에 3곡까지</b> 오릅니다. 투고하지 않은 창작자는 1곡까지입니다."
+    : "<b>투고한 창작자는 종합 차트에 3곡까지</b> 오릅니다. 투고하지 않은 창작자는 1곡까지입니다.";
+  html = `<div class="card red sub"><h1 class="d">곡을 투고해 주세요</h1><p class="lead">사람이 쓰고 AI가 부른 국내 노래라면<br>조회수와 관계없이 받습니다.</p><ul class="chk"><li>2026년 6월 23일 이후 처음 공개된 곡</li><li>AI로 만들었다고 밝힌 오리지널 곡</li><li>유료 플랜으로 만든 곡</li><li>곡 하나를 담은 유튜브 영상</li></ul><div class="rule">${rule}</div><div class="url">orgelchart.com/submit</div></div>`;
 } else if (s === "outro") {
-  html = `<div class="card red outro"><div class="brand"><span class="d">오르골 차트</span></div><h1 class="d">전체 순위와<br>듣기 링크는<br>프로필 링크에서</h1><p>새 곡 투고도 받습니다.<br>조회수와 관계없이 받아요.</p><div class="url">orgelchart.com</div><div class="note">순위는 그 주에 늘어난 유튜브 조회수로만 매깁니다.<br>인스타그램 좋아요와 투표는 순위에 넣지 않습니다.</div>${foot()}</div>`;
+  html = `<div class="card red outro"><h1 class="d">전체 순위와 듣기는</h1><div class="url">orgelchart.com</div></div>`;
 } else if (s === "story") {
-  const cands = c.all.filter(r => r.rank != null).slice(0, 4);
-  html = `<div class="card story red st"><div class="k">오르골 차트 · ${esc(c.name)}${pilot}</div><h1 class="d">이번 주<br>가장 좋았던 곡은?</h1><ol class="cands">${cands.map((r, i) => `<li class="cand"><span class="num d">${i + 1}</span>${disc(r, "")}<div style="min-width:0"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span></div></li>`).join("")}</ol><div class="note">투표 결과는 순위에 들어가지 않습니다 · orgelchart.com</div></div>`;
+  /* 인스타그램 투표 스티커는 선택지가 4개까지라, 창작자마다 대표곡 1곡(최대 12곡)을 4곡씩 나눠 여러 장으로 만든다 */
+  const all = c.creators.filter(e => e.rank != null).slice(0, 12).map(e => e.best);
+  const pages = Math.max(1, Math.ceil(all.length / 4)), pg = Math.min(Math.max(1, +(q.get("p") || 1)), pages);
+  const cands = all.slice((pg - 1) * 4, pg * 4);
+  html = `<div class="card story red st"><div class="k">오르골 차트 · ${esc(c.name)}${pilot}</div><h1 class="d">이번 주<br>가장 좋았던 곡은?</h1><div class="pg">${pg} / ${pages}</div><ol class="cands">${cands.map((r, i) => `<li class="cand"><span class="num d">${(pg - 1) * 4 + i + 1}</span>${disc(r, "")}<div style="min-width:0"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span></div></li>`).join("")}</ol><div class="note">투표 결과는 순위에 들어가지 않습니다</div></div>`;
 }
 document.getElementById("root").innerHTML = html;
 await document.fonts.ready;
