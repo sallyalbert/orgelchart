@@ -1,7 +1,7 @@
 /* 오르골 차트: 주간 차트 화면
    계산은 scripts/build_charts.py가 미리 해 두고, 여기서는 data/charts/<주>.json을 읽어 보여 주기만 한다. */
 (() => {
-const {esc, okUrl, add, md, num, disc, GCOL, getJSON} = window.Orgel;
+const {esc, okUrl, add, md, num, disc, getJSON} = window.Orgel;
 const $ = s => document.querySelector(s);
 const NEW1_FROM = "2026-11-30";
 const S = {idx: null, chart: null, week: null, view: "all", genre: "", err: false};
@@ -56,8 +56,6 @@ function renderChart() {
   const genres = part ? [...new Set(c.all.map(r => r.genre))].sort((a, b) => a.localeCompare(b, "ko")) : [];
   if (S.genre && !genres.includes(S.genre)) S.genre = "";
   $("#chips").innerHTML = genres.length > 1 ? [["", "전체"], ...genres.map(g => [g, g])].map(([g, l]) => `<button class="chip" data-g="${esc(g)}" aria-pressed="${S.genre === g}">${esc(l)}</button>`).join("") : "";
-  const allGenres = [...new Set(c.all.map(r => r.genre))].sort((a, b) => a.localeCompare(b, "ko"));
-  $("#legend").innerHTML = "<span>상자 색은 창작자, 아래 띠 색은 장르입니다.</span>" + allGenres.map(g => `<span><i style="background:${GCOL[g] || GCOL["미분류"]}"></i>${esc(g)}</span>`).join("");
 
   if (S.view === "creators") {
     const rows = c.creators, h = rows.find(e => e.rank === 1);
