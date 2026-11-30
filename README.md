@@ -14,7 +14,7 @@
 | `db/songs.jsonl` | claude.ai 차트 아티팩트 데이터베이스의 songs 컬렉션을 내보낸 것(한 줄에 한 곡, `db_list` 결과 줄 그대로) |
 | `db/meta.json` | `{"weekStart": "집계 중인 주의 월요일"}` (데이터베이스 meta/state의 weekStart) |
 | `scripts/build_charts.py` | 위 두 파일로 새로 마감된 주의 차트 파일과 index.json을 만든다 |
-| `scripts/make_cards.py` | 차트 파일로 인스타그램 카드 뉴스(1080×1350)와 투표용 스토리(1080×1920) PNG, 게시 문안을 만든다. 템플릿은 `scripts/cards/card.html`. 플레이라이트와 크로미움 필요 |
+| `scripts/make_cards.py` | 차트 파일로 인스타그램 카드 뉴스(1080×1350) PNG와 게시 문안을 만든다. 투표용 스토리(1080×1920)는 `--poll`일 때만(보류 중). 템플릿은 `scripts/cards/card.html`. 플레이라이트와 크로미움 필요 |
 | `site/cards/<주>/` | 위 도구의 결과. orgelchart.com/cards/ 에서 휴대폰으로 내려받음(메뉴에 없음, 검색 제외). 최근 8주만 남김 |
 
 데이터의 원본은 claude.ai 차트 아티팩트(운영자 작업대)의 데이터베이스다. 이 저장소는 매주 그 내용을 받아 공개용 파일을 만든다.

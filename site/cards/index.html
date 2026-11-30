@@ -47,7 +47,7 @@ try { cap = await (await fetch(base + "caption.txt", {cache: "no-cache"})).text(
 const NAMES = {"01-cover": "1. 표지", "02-top1-10": "2. 종합 1–10위", "03-top11-20": "3. 종합 11–20위", "04-new": "4. 신곡 차트", "05-creators": "5. 창작자 차트", "06-outro": "6. 마지막 장", "06-submit": "6. 투고 안내", "07-outro": "7. 마지막 장", "story-poll": "스토리 투표"};
 const label = f => { const k = f.replace(/\.png$/, ""); const m = k.match(/^story-poll-(\d+)$/); return NAMES[k] || (m ? `스토리 투표 ${m[1]}` : f); };
 out.innerHTML = `<h2>${esc(wk.name)}${wk.pilot ? " (시범)" : ""} 카드</h2>
-<p class="lead" style="margin-bottom:0">휴대폰에서는 그림을 길게 눌러 저장하세요. 카드 뉴스는 순서대로 올립니다. 스토리 투표 그림은 1장부터 차례로 스토리에 올리고, 장마다 투표 스티커(선택지 4개)를 아래 빈자리에 붙입니다. 선택지는 게시 문안 맨 아래에 있습니다.</p>
+<p class="lead" style="margin-bottom:0">휴대폰에서는 그림을 길게 눌러 저장하세요. 카드 뉴스는 번호 순서대로 한 게시물에 올리고, 아래 게시 문안을 붙여 넣으세요.</p>
 <div class="grid">${wk.files.map(f => `<figure><a href="${esc(base + f)}" target="_blank" rel="noopener"><img src="${esc(base + f)}" alt="${esc(label(f))}" loading="lazy"></a><figcaption><span>${esc(label(f))}</span><a class="btn" style="min-height:36px;padding:0 12px;font-size:13px" href="${esc(base + f)}" download="orgelchart-${esc(wk.week)}-${esc(f)}">내려받기</a></figcaption></figure>`).join("")}</div>
 <h3 class="wkh">게시 문안</h3>
 <textarea class="cap" id="cap" readonly>${esc(cap)}</textarea>

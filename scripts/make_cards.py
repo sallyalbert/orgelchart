@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """오르골 차트 인스타그램 이미지 만들기.
 
-site/data/charts/<주>.json 으로 카드 뉴스(1080×1350)와 투표용 스토리(1080×1920)를 PNG로 만들고,
+site/data/charts/<주>.json 으로 카드 뉴스(1080×1350)를 PNG로 만들고(투표용 스토리 1080×1920은 --poll일 때만, 지금은 보류),
 게시 문안(caption.txt)을 함께 쓴다. 결과는 site/cards/<주>/ 에 저장되고,
 orgelchart.com/cards/ (메뉴에 없음, 검색 제외)에서 휴대폰으로 내려받을 수 있다.
 
@@ -48,7 +48,7 @@ def md(s: str) -> str:
     return f"{int(s[5:7])}월 {int(s[8:10])}일"
 
 
-def slides_for(c: dict) -> list[str]:
+def slides_for(c: dict, poll: bool = False) -> list[str]:
     ranked = [r for r in c["all"] if r.get("rank")]
     out = ["cover", "all-1"]
     if len(ranked) > 10:
@@ -58,19 +58,21 @@ def slides_for(c: dict) -> list[str]:
     if c.get("creators"):
         out.append("creators")
     out += ["submit", "outro"]
-    pages = max(1, -(-len(poll_songs(c)) // POLL))
-    out += [f"story-{i}" for i in range(1, pages + 1)]
+    if poll:  # 스토리 투표는 보류(2026-11-30). --poll을 붙일 때만 만든다
+        pages = max(1, -(-len(poll_songs(c)) // POLL))
+        out += [f"story-{i}" for i in range(1, pages + 1)]
     return out
 
 
-def caption(c: dict) -> str:
+def caption(c: dict, poll: bool = False) -> str:
     pilot = " (시범)" if c.get("pilot") else ""
     ranked = [r for r in c["all"] if r.get("rank")][:5]
     lines = [f"🎵 오르골 차트 {c['name']}{pilot} · {md(c['week'])} – {md(c['end'])}", ""]
     lines += [f"{r['rank']}위 「{r['title']}」 {r['artist']}" for r in ranked]
     lines += ["", "전체 순위와 듣기 링크: orgelchart.com (프로필 링크)", "곡 투고: orgelchart.com/submit",
-              "", "순위는 그 주에 늘어난 유튜브 조회수로만 매깁니다. 좋아요와 투표는 순위에 넣지 않습니다.",
               "", "#오르골차트 #AI음악 #AI노래 #수노 #SunoAI #주간차트"]
+    if not poll:
+        return "\n".join(lines) + "\n"
     songs = poll_songs(c)
     pages = max(1, -(-len(songs) // POLL))
     lines += ["", f"— 스토리 투표 선택지: {pages}장, 장마다 투표 스티커 하나 —", "질문: 이번 주 가장 좋았던 곡은?"]
@@ -142,6 +144,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--week", help="주 월요일 (YYYY-MM-DD). 없으면 가장 최근 주")
     ap.add_argument("--keep", type=int, default=8, help="site/cards에 남길 주 수")
+    ap.add_argument("--poll", action="store_true", help="스토리 투표 그림도 만든다(지금은 보류 중)")
     a = ap.parse_args(argv)
     week = a.week or json.loads((DATA / "index.json").read_text(encoding="utf-8")).get("latest")
     if not week:
@@ -156,8 +159,8 @@ def main(argv=None) -> int:
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
-    files = render(week, slides_for(c), dest)
-    (dest / "caption.txt").write_text(caption(c), encoding="utf-8")
+    files = render(week, slides_for(c, a.poll), dest)
+    (dest / "caption.txt").write_text(caption(c, a.poll), encoding="utf-8")
     (dest / "meta.json").write_text(json.dumps({"name": c["name"], "pilot": c.get("pilot", False)}, ensure_ascii=False) + "\n",
                                     encoding="utf-8")
     update_index(a.keep)
