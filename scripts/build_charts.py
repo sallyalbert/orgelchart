@@ -476,7 +476,12 @@ def main(argv=None) -> int:
             write_json(CHARTS / f"{w}.json", c)
 
     if not a.check:
-        write_json(OUT / "index.json", build_index(ws))
+        idx = build_index(ws)
+        p = OUT / "index.json"
+        old_idx = json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+        strip = lambda o: {k: v for k, v in (o or {}).items() if k != "generated"}
+        if strip(old_idx) != strip(idx):   # 바뀐 것이 없으면 시각만 바꿔 쓰지 않는다
+            write_json(p, idx)
 
     print(f"곡 {len(songs)}곡, 집계 중인 주 {ws}, 마감된 주 {', '.join(closed) or '없음'}")
     print("\n".join(report) if report else "새로 만든 주 없음")
