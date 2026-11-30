@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>오르골 차트 카드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=block" rel="stylesheet">
+<style>
+/* 인스타그램 카드 뉴스(1080×1350)와 스토리(1080×1920). scripts/make_cards.py가 이 페이지를 열어 그림으로 저장한다.
+   주소: card.html?w=<주 월요일>&s=<cover|all-1|all-2|new|creators|outro|story>  */
+:root{--red:#a8142d;--deep:#7e0f22;--sun:#e9b949;--cream:#f6dc9a;--ink:#151211;--mut:#6b625c;--line:#e8e1da;--blue:#1f5fd6}
+*{box-sizing:border-box;margin:0}
+html,body{width:1080px;overflow:hidden}
+body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.card{width:1080px;height:1350px;position:relative;overflow:hidden}
+.story{height:1920px}
+.d{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:400;letter-spacing:-.01em}
+.red{background:var(--red);color:#fff}
+.brand{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:30px}
+.brand .d{font-size:52px}
+.foot{position:absolute;left:72px;right:72px;bottom:56px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:28px}
+.pill{display:inline-block;border:3px solid currentColor;border-radius:999px;padding:4px 20px;font-weight:700;font-size:26px}
+/* 표지 */
+.cover{padding:72px}
+.cover .wk{margin-top:64px;font-size:84px;line-height:1.05}
+.cover .rg{margin-top:18px;font-size:34px;font-weight:700;color:var(--cream)}
+.cover .hero{position:absolute;left:72px;right:72px;top:470px;display:grid;grid-template-columns:auto 1fr;gap:28px 40px;align-items:center}
+.cover .no{font-size:300px;line-height:.78;color:var(--sun)}
+.cover .box svg{width:360px;height:360px;display:block;justify-self:end}
+.cover .ttl{grid-column:1/-1;font-size:74px;line-height:1.08;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cover .art{grid-column:1/-1;font-size:40px;font-weight:700;color:var(--cream);margin-top:-8px}
+/* 목록 */
+.list{padding:0}
+.list .head{background:var(--red);color:#fff;padding:56px 72px 40px}
+.list .head .k{font-size:28px;font-weight:700;color:var(--cream)}
+.list .head h1{font-size:76px;line-height:1.05;margin-top:10px}
+.list .head .sub{margin-top:10px;font-size:28px;font-weight:700}
+.rows{list-style:none;padding:12px 72px 0}
+.row{display:grid;grid-template-columns:96px 84px minmax(0,1fr) auto;gap:22px;align-items:center;height:var(--rh,86px);border-bottom:2px solid var(--line)}
+.row:last-child{border-bottom:0}
+.rk{display:grid;justify-items:center;gap:0;line-height:1}
+.rk .n{font-size:54px}
+.chg{font-size:22px;font-weight:700;margin-top:4px}
+.up{color:var(--red)}.dn{color:var(--blue)}.eq{color:var(--mut)}
+.new{background:var(--sun);color:var(--ink);border-radius:6px;padding:1px 8px;font-size:18px}
+.row svg{width:84px;height:84px;display:block}
+.tx{min-width:0}
+.tx b{display:block;font-size:34px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx span{display:block;font-size:25px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.tag{font-style:normal;display:inline-block;background:var(--ink);color:#fff;border-radius:6px;padding:0 8px;font-size:19px;font-weight:700;margin-left:8px;vertical-align:3px}
+.sc{text-align:right;white-space:nowrap}
+.sc b{display:block;font-family:'Black Han Sans',sans-serif;font-weight:400;font-size:38px}
+.sc span{font-size:21px;color:var(--mut)}
+.list .foot{color:var(--mut)}
+/* 마지막 장 */
+.outro{padding:72px}
+.outro h1{margin-top:120px;font-size:96px;line-height:1.08}
+.outro p{font-size:38px;line-height:1.55;margin-top:36px;font-weight:700}
+.outro .url{margin-top:56px;display:inline-block;background:#fff;color:var(--red);border-radius:20px;padding:22px 34px;font-size:46px;font-weight:900}
+.outro .note{position:absolute;left:72px;right:72px;bottom:150px;font-size:28px;font-weight:400;color:var(--cream);line-height:1.6}
+/* 스토리 */
+.st{padding:290px 72px 0}
+.st .k{font-size:34px;font-weight:700;color:var(--cream)}
+.st h1{font-size:104px;line-height:1.08;margin-top:24px}
+.cands{list-style:none;padding:0;margin-top:64px;display:grid;gap:22px}
+.cand{display:grid;grid-template-columns:72px 96px minmax(0,1fr);gap:24px;align-items:center;background:rgba(255,255,255,.1);border-radius:24px;padding:18px 26px}
+.cand .num{font-size:64px;color:var(--sun);text-align:center}
+.cand svg{width:96px;height:96px;display:block}
+.cand b{display:block;font-size:42px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cand span{display:block;font-size:30px;color:var(--cream);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st .note{position:absolute;left:72px;right:72px;bottom:300px;text-align:center;font-size:28px;color:var(--cream)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="/site/assets/orgel.js"></script>
+<script>
+(async () => {
+const {esc, md, num, disc} = window.Orgel;
+const q = new URLSearchParams(location.search), w = q.get("w"), s = q.get("s") || "cover";
+const c = await (await fetch(`/site/data/charts/${w}.json`, {cache: "no-cache"})).json();
+const pilot = c.pilot ? " (시범)" : "";
+const range = `${md(c.week)} – ${md(c.end)}`;
+const exLabel = k => k === "op" ? "운영자 참여" : k === "corp" ? "기업 홍보곡" : "";
+const chg = r => {
+  if (!c.hasPrev || r.rank == null) return "";
+  if (r.prev == null) return '<span class="chg new">NEW</span>';
+  const d = r.prev - r.rank;
+  return d > 0 ? `<span class="chg up">▲${d}</span>` : d < 0 ? `<span class="chg dn">▼${-d}</span>` : '<span class="chg eq">–</span>';
+};
+const row = r => `<li class="row"><div class="rk"><span class="n d">${r.rank == null ? "–" : r.rank}</span>${chg(r)}</div>${disc(r, "")}<div class="tx"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.kind ? `<i class="tag">${exLabel(r.kind)}</i>` : ""}</span></div><div class="sc"><b>${num(r.score)}점</b><span>조회 +${num(r.views)}</span></div></li>`;
+const crow = e => `<li class="row"><div class="rk"><span class="n d">${e.rank == null ? "–" : e.rank}</span>${chg(e)}</div>${disc(e.best, "")}<div class="tx"><b>${esc(e.name)}</b><span>대표곡 ${esc(e.best.title)}</span></div><div class="sc"><b>${num(e.score)}점</b><span>합계 ${num(e.total)}점</span></div></li>`;
+const foot = (cls = "") => `<div class="foot ${cls}"><span>orgelchart.com</span><span>매주 월요일 발표</span></div>`;
+const listCard = (k, title, rows, maker) => {
+  const rh = Math.min(100, Math.floor(930 / Math.max(rows.length, 1)));
+  return `<div class="card list"><div class="head"><div class="k">오르골 차트 · ${esc(c.name)}${pilot}</div><h1 class="d">${title}</h1><div class="sub">${range}</div></div><ol class="rows" style="--rh:${rh}px">${rows.map(maker).join("")}</ol>${foot()}</div>`;
+};
+let html = "";
+const top = c.all.find(r => r.rank === 1);
+if (s === "cover") {
+  html = `<div class="card red cover"><div class="brand"><span class="d">오르골 차트</span><span>${c.pilot ? '<span class="pill">시범 운영</span>' : ""}</span></div><div class="wk d">${esc(c.name)}</div><div class="rg">${range} · 사람이 쓰고 AI가 부른 노래</div>${top ? `<div class="hero"><div class="no d">1</div><div class="box">${disc(top, "")}</div><div class="ttl d">${esc(top.title)}</div><div class="art">${esc(top.artist)}</div></div>` : ""}${foot()}</div>`;
+} else if (s === "all-1" || s === "all-2") {
+  const [a, b] = s === "all-1" ? [1, 10] : [11, 20];
+  const rows = c.all.filter(r => r.rank != null ? r.rank >= a && r.rank <= b : false);
+  /* 순위 없는 곡은 앞뒤 순위 곡 사이에 있을 때만 끼운다 */
+  const withEx = [];
+  let last = 0;
+  for (const r of c.all) {
+    if (r.rank != null) { last = r.rank; if (r.rank >= a && r.rank <= b) withEx.push(r); }
+    else if (last >= a - 1 && last < b) withEx.push(r);
+  }
+  html = listCard(s, `종합 차트 ${a}–${Math.min(b, rows.length ? rows[rows.length - 1].rank : b)}위`, withEx, row);
+} else if (s === "new") {
+  const rows = c.new.slice(0, 10);
+  html = listCard(s, "신곡 차트", rows, row);
+} else if (s === "creators") {
+  const rows = c.creators.slice(0, 10);
+  html = listCard(s, "창작자 차트", rows, crow);
+} else if (s === "outro") {
+  html = `<div class="card red outro"><div class="brand"><span class="d">오르골 차트</span></div><h1 class="d">전체 순위와<br>듣기 링크는<br>프로필 링크에서</h1><p>새 곡 투고도 받습니다.<br>조회수와 관계없이 받아요.</p><div class="url">orgelchart.com</div><div class="note">순위는 그 주에 늘어난 유튜브 조회수로만 매깁니다.<br>인스타그램 좋아요와 투표는 순위에 넣지 않습니다.</div>${foot()}</div>`;
+} else if (s === "story") {
+  const cands = c.all.filter(r => r.rank != null).slice(0, 4);
+  html = `<div class="card story red st"><div class="k">오르골 차트 · ${esc(c.name)}${pilot}</div><h1 class="d">이번 주<br>가장 좋았던 곡은?</h1><ol class="cands">${cands.map((r, i) => `<li class="cand"><span class="num d">${i + 1}</span>${disc(r, "")}<div style="min-width:0"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span></div></li>`).join("")}</ol><div class="note">투표 결과는 순위에 들어가지 않습니다 · orgelchart.com</div></div>`;
+}
+document.getElementById("root").innerHTML = html;
+await document.fonts.ready;
+const loaded = fam => [...document.fonts].some(f => f.family.replace(/["']/g, "") === fam && f.status === "loaded");
+const ok = loaded("Black Han Sans") && loaded("Noto Sans KR");
+document.body.dataset.ready = ok ? "1" : "nofont";
+})().catch(e => { document.body.dataset.ready = "error"; document.body.dataset.err = String(e); });
+</script>
+</body>
+</html>

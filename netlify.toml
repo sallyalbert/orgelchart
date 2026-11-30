@@ -8,3 +8,9 @@
   for = "/badge/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# 인스타그램 카드 모음도 검색에서 빼기
+[[headers]]
+  for = "/cards/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
