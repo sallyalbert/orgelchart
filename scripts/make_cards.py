@@ -29,7 +29,7 @@ DATA = ROOT / "site" / "data"
 OUT = ROOT / "site" / "cards"
 # 파일 이름은 영문으로(주소와 윈도 호환), 한국어 이름은 site/cards/index.html이 붙인다
 ORD = {"cover": "01-cover", "all-1": "02-top1-10", "all-2": "03-top11-20", "new": "04-new", "creators": "05-creators",
-       "outro": "06-outro"}
+       "submit": "06-submit", "outro": "07-outro"}
 POLL = 4        # 인스타그램 투표 스티커 선택지 수
 POLL_MAX = 12   # 스토리 투표에 넣을 창작자 대표곡 수(4곡씩 최대 3장)
 OPT_LEN = 20    # 투표 선택지 글자 수(넘으면 줄임)
@@ -57,7 +57,7 @@ def slides_for(c: dict) -> list[str]:
         out.append("new")
     if c.get("creators"):
         out.append("creators")
-    out.append("outro")
+    out += ["submit", "outro"]
     pages = max(1, -(-len(poll_songs(c)) // POLL))
     out += [f"story-{i}" for i in range(1, pages + 1)]
     return out
@@ -75,7 +75,7 @@ def caption(c: dict) -> str:
     pages = max(1, -(-len(songs) // POLL))
     lines += ["", f"— 스토리 투표 선택지: {pages}장, 장마다 투표 스티커 하나 —", "질문: 이번 주 가장 좋았던 곡은?"]
     for p in range(pages):
-        lines += ["", f"[{p + 1}/{pages}]"] + [f"{i + 1}. {short(r['title'])}" for i, r in enumerate(songs[p * POLL:(p + 1) * POLL])]
+        lines += ["", f"[{p + 1}/{pages}]"] + [f"{p * POLL + i + 1}. {short(r['title'])}" for i, r in enumerate(songs[p * POLL:(p + 1) * POLL])]
     return "\n".join(lines) + "\n"
 
 
