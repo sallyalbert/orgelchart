@@ -1,0 +1,10 @@
+# 오르골 차트 (orgelchart.com) 네티파이 설정
+# 빌드 단계 없이 site 폴더를 그대로 올린다.
+[build]
+  publish = "site"
+
+# 배지 페이지는 검색에 나오지 않게
+[[headers]]
+  for = "/badge/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
