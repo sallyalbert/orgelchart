@@ -77,7 +77,7 @@ async function draw(c, champ) {
   const url = URL.createObjectURL(blob);
   const file = `orgelchart-${c.week}-no1.png`;
   const link = `https://orgelchart.com/?w=${c.week}`;
-  const line = `🏆 오르골 차트 ${c.name} 1위 (사람이 쓰고 AI가 부른 노래 주간 차트) ${link}`;
+  const line = `🏆 오르골 차트 ${c.name} 1위 (AI 음악 차트) ${link}`;
   $("#out").innerHTML = `<img src="${url}" width="400" height="400" alt="${esc(c.name)} 오르골 차트 1위 배지: ${esc(champ.title)}, ${esc(champ.artist)}"><p class="acts"><a class="btn solid" href="${url}" download="${esc(file)}">배지 이미지 내려받기 (PNG)</a></p><p class="note">영상 설명란에 붙여 넣을 문구</p><p class="copyline" id="line">${esc(line)}</p><p class="acts"><button class="btn" id="copy" type="button">문구 복사</button><a class="btn" href="${esc(link)}">그 주 차트 보기</a></p>${others}`;
   $("#copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(line); toast("복사했습니다"); } catch (_) { toast("문구를 길게 눌러 복사해 주세요"); }

@@ -36,7 +36,6 @@ const crRow = e => `<li class="r">${rkCell(e, exLabel(e.kind))}${disc(e.best, "m
 function renderWeek() {
   const c = S.chart, idx = S.idx, latest = S.week === idx.latest;
   $("#wk").innerHTML = `${latest ? "" : "지난 차트 · "}${esc(c.name)} 차트${c.pilot ? " (시범)" : ""} · <span class="nw">${md(c.week)} – ${md(c.end)}</span>`;
-  document.title = `${c.name} 차트${c.pilot ? " (시범)" : ""} — 오르골 차트`;
   /* 지난 차트 메뉴: 정식 운영 주만. 시범 차트(2026년 12월까지)는 목록에 넣지 않는다 */
   const nav = $("#weeknav"), arc = idx.archive || [];
   const i = c.pilot ? -1 : arc.indexOf(S.week);
@@ -76,11 +75,11 @@ function renderChart() {
     }
     $("#how").innerHTML = S.view === "new"
       ? `발매 4주 안의 곡만 모은 차트입니다. ${w >= NEW1_FROM ? "창작자마다 그 주 점수가 가장 높은 신곡 1곡만 오릅니다." : ""} 점수는 종합 차트와 같습니다. 자세한 규칙은 <a href="/about/#g-kinds">차트 안내</a>에 있습니다.`
-      : `점수는 그 주에 늘어난 유튜브 조회수의 제곱근입니다. 한 창작자의 곡은 ${c.pilot ? "시범 운영 기간에는 3곡까지" : "투고한 창작자는 3곡, 그 밖의 창작자는 1곡까지"} 오릅니다. 운영자 참여 앨범과 기업 홍보곡은 똑같이 집계하되 순위를 매기지 않습니다(–). 수록 기준과 집계 방법은 <a href="/about/">차트 안내</a>에 있습니다.`;
+      : `점수는 그 주에 늘어난 유튜브 조회수의 제곱근입니다. 한 창작자의 곡은 3곡까지 오릅니다. 운영자 참여 앨범과 기업 홍보곡은 똑같이 집계하되 순위를 매기지 않습니다(–). 수록 기준과 집계 방법은 <a href="/about/">차트 안내</a>에 있습니다.`;
   }
 
   const notes = [];
-  if (c.pilot) notes.push(`2026년 12월까지는 시범 운영 기간입니다. 정식 차트와 1위 배지는 ${S.idx.officialFrom ? "2027년 1월 첫째 주 차트(1월 11일 발표)" : "정식 운영"}부터 시작합니다.`);
+  if (c.pilot) notes.push(`2026년 12월까지는 시범 운영 기간입니다. 정식 차트는 ${S.idx.officialFrom ? "2027년 1월 첫째 주 차트(1월 11일 발표)" : "정식 운영"}부터 시작합니다.`);
   if (S.week === S.idx.latest && S.idx.collecting) notes.push(`다음 차트는 ${esc(S.idx.collecting.name)} 차트로, ${md(S.idx.collecting.announce)}(월) 오전에 발표합니다.`);
   if (!c.hasPrev) notes.push("지난주 차트가 없어 순위 변동(▲▼)은 표시하지 않았습니다.");
   $("#note").innerHTML = notes.join(" ");

@@ -38,10 +38,9 @@ OUT = ROOT / "site" / "data"
 CHARTS = OUT / "charts"
 
 CUTOFF = "2026-06-23"      # 이 날 이후 발매곡만
-BADGE_FROM = "2027-01-04"  # 정식 운영·1위 배지·투고 여부별 곡 수가 시작되는 주
+BADGE_FROM = "2027-01-04"  # 정식 운영과 1위(배지는 요청하면 보냄)가 시작되는 주
 NEW1_FROM = "2026-11-30"   # 신곡 차트 창작자당 1곡이 시작되는 주
-CAP = 3                    # 종합 차트 곡 수(시범 운영 모든 창작자, 정식 운영 투고한 창작자)
-BASE_CAP = 1               # 정식 운영의 투고하지 않은 창작자
+CAP = 3                    # 종합 차트 곡 수: 시범·정식 모두 모든 창작자 3곡 (2026-12-01 결정)
 NEW_DAYS = 28              # 신곡: 주 마지막 날 기준 발매 4주 이내
 DAY = re.compile(r"^\d{4}-\d\d-\d\d$")
 URL = re.compile(r"^https?://\S+$", re.I)
@@ -79,10 +78,6 @@ def kind(s: dict):
     if s.get("corp"):
         return "corp"
     return None
-
-
-def is_sub(s: dict) -> bool:
-    return bool(s.get("fromSub") or s.get("sub"))
 
 
 def who(s: dict) -> str:
@@ -196,22 +191,10 @@ def score_of(s: dict, w: str) -> dict:
     return {"views": n, "score": jround(math.sqrt(n))}  # 수노 버전 가산은 2026-12-01에 없앰
 
 
-def sub_since(songs: list[dict]) -> dict[str, str]:
-    m: dict[str, str] = {}
-    for s in songs:
-        if is_sub(s):
-            c, a = who(s), str(s.get("addedAt") or CUTOFF)
-            if c not in m or a < m[c]:
-                m[c] = a
-    return m
-
-
-def cap_for(c: str, w: str, only_new: bool, since: dict[str, str]) -> int:
+def cap_for(only_new: bool, w: str) -> int:
     if only_new:
         return 1 if w >= NEW1_FROM else CAP
-    if w < BADGE_FROM:
-        return CAP
-    return CAP if (c in since and since[c] <= add(w, 6)) else BASE_CAP
+    return CAP
 
 
 def ranked(songs: list[dict], w: str, only_new: bool) -> list[dict]:
@@ -229,13 +212,12 @@ def ranked(songs: list[dict], w: str, only_new: bool) -> list[dict]:
 
     rows = [{"s": s, **score_of(s, w)} for s in songs if elig(s)]
     rows.sort(key=lambda r: (-r["score"], str(r["s"].get("title", "")).casefold(), r["s"]["id"]))
-    since = sub_since(songs)
     seen: dict[str, int] = {}
     out = []
     for r in rows:
         c = who(r["s"])
         seen[c] = seen.get(c, 0) + 1
-        if seen[c] <= cap_for(c, w, only_new, since):
+        if seen[c] <= cap_for(only_new, w):
             out.append(r)
     return out
 
