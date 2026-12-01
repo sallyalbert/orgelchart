@@ -31,7 +31,8 @@
 <section class="band"><div class="wrap formwrap">
 <div>
 <h2>곡 투고하기</h2>
-<p class="lead" style="margin-bottom:20px">투고한 곡은 조회수와 관계없이 받습니다. 운영자가 수록 기준을 확인한 뒤 결과를 이메일로 알려 드립니다.</p>
+<p class="lead" style="margin-bottom:20px">투고한 곡은 조회수와 관계없이 받습니다. 운영자가 수록 기준을 확인한 뒤 결과를 이메일로 알려 드립니다. 투고는 이 양식으로만 받고, 이메일로는 받지 않습니다.</p>
+<p class="hint" style="margin:-8px 0 16px"><span class="req" aria-hidden="true">*</span> 표시는 꼭 적어야 하는 칸입니다.</p>
 
 <div class="err" id="errbox" role="alert" tabindex="-1" hidden></div>
 
@@ -40,26 +41,24 @@
 <p class="hp" aria-hidden="true"><label>이 칸은 비워 두세요 <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
 
 <div class="two">
-<div class="fld"><label for="f-title">곡명</label><input id="f-title" name="song_title" maxlength="100" required autocomplete="off"></div>
-<div class="fld"><label for="f-artist">아티스트</label><input id="f-artist" name="artist" maxlength="60" required autocomplete="off" aria-describedby="h-artist"><p class="hint" id="h-artist">이미 차트에 실린 창작자라면 차트에 보이는 이름 그대로</p></div>
+<div class="fld"><label for="f-title">곡명 <span class="req" aria-hidden="true">*</span></label><input id="f-title" name="song_title" maxlength="100" required autocomplete="off"></div>
+<div class="fld"><label for="f-artist">아티스트 <span class="req" aria-hidden="true">*</span></label><input id="f-artist" name="artist" maxlength="60" required autocomplete="off" aria-describedby="h-artist"><p class="hint" id="h-artist">이미 차트에 실린 창작자라면 차트에 보이는 이름 그대로</p></div>
 </div>
 
-<div class="fld"><label for="f-url">유튜브 링크</label><input id="f-url" name="youtube_url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" required aria-describedby="h-url"><p class="hint" id="h-url">곡 하나를 담은 영상(공식 뮤직비디오, 리릭 비디오, 음원 영상)</p></div>
+<div class="fld"><label for="f-url">유튜브 링크 <span class="req" aria-hidden="true">*</span></label><input id="f-url" name="youtube_url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" required aria-describedby="h-url"><p class="hint" id="h-url">곡 하나를 담은 영상(공식 뮤직비디오, 리릭 비디오, 음원 영상)</p></div>
 
 <div class="two">
-<div class="fld"><label for="f-date">발매일</label><input id="f-date" name="release_date" type="date" min="2026-06-23" required aria-describedby="h-date"><p class="hint" id="h-date">처음 공개된 날. 2026년 6월 23일 이후 곡만 받습니다</p></div>
-<div class="fld"><label for="f-ver">수노 버전</label><select id="f-ver" name="suno_version" required aria-describedby="h-ver"><option value="">고르세요</option><option value="v6 / v6-wild">v6 / v6-wild</option><option value="v5.5">v5.5</option><option value="v5">v5</option><option value="v4.5 이하">v4.5 이하</option><option value="v6-mini">v6-mini</option><option value="모름">모름 / 밝히지 않음</option></select><p class="hint" id="h-ver">점수에는 영향이 없습니다. 무료 플랜 곡인지 확인하는 데 씁니다</p></div>
+<div class="fld"><label for="f-date">발매일 <span class="req" aria-hidden="true">*</span></label><input id="f-date" name="release_date" type="date" min="2026-06-23" required aria-describedby="h-date"><p class="hint" id="h-date">처음 공개된 날. 2026년 6월 23일 이후 곡만 받습니다</p></div>
+<div class="fld"><label for="f-suno">수노 곡 링크 <span class="opt">(선택)</span></label><input id="f-suno" name="suno_url" type="url" inputmode="url" placeholder="https://suno.com/song/…" aria-describedby="h-suno"><p class="hint" id="h-suno">유료 플랜으로 만든 곡인지 확인하는 데만 씁니다</p></div>
 </div>
 
-<div class="fld"><label for="f-suno">수노 곡 링크 <span class="opt">(선택)</span></label><input id="f-suno" name="suno_url" type="url" inputmode="url" placeholder="https://suno.com/song/…" aria-describedby="h-suno"><p class="hint" id="h-suno">수노 버전을 확인하는 데만 씁니다</p></div>
-
-<div class="fld"><label for="f-mail">연락받을 이메일</label><input id="f-mail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" required aria-describedby="h-mail"><p class="hint" id="h-mail">검토 결과, 수록 알림, 1위 배지를 이 주소로 보냅니다. 다른 곳에는 쓰지 않습니다.</p></div>
+<div class="fld"><label for="f-mail">연락받을 이메일 <span class="req" aria-hidden="true">*</span></label><input id="f-mail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" required aria-describedby="h-mail"><p class="hint" id="h-mail">검토 결과, 수록 알림, 순위 소식을 이 주소로 보냅니다. 다른 곳에는 쓰지 않습니다.</p></div>
 
 <fieldset class="box">
 <legend>확인해 주세요</legend>
-<label class="ck" for="c-ai"><input type="checkbox" id="c-ai" name="confirm_ai_made" value="예" required>AI(수노 등)로 직접 만든 곡입니다.</label>
-<label class="ck" for="c-paid"><input type="checkbox" id="c-paid" name="confirm_paid_plan" value="예" required>유료 플랜에서 만들어 상업적으로 쓸 수 있는 곡입니다.</label>
-<label class="ck" for="c-list"><input type="checkbox" id="c-list" name="confirm_listing" value="예" required>오르골 차트에 곡 정보와 유튜브 링크를 싣는 데 동의합니다.</label>
+<label class="ck" for="c-ai"><input type="checkbox" id="c-ai" name="confirm_ai_made" value="예" required>AI(수노 등)로 직접 만든 곡입니다. <span class="req" aria-hidden="true">*</span></label>
+<label class="ck" for="c-paid"><input type="checkbox" id="c-paid" name="confirm_paid_plan" value="예" required>유료 플랜에서 만들어 상업적으로 쓸 수 있는 곡입니다. <span class="req" aria-hidden="true">*</span></label>
+<label class="ck" for="c-list"><input type="checkbox" id="c-list" name="confirm_listing" value="예" required>오르골 차트에 곡 정보와 유튜브 링크를 싣는 데 동의합니다. <span class="req" aria-hidden="true">*</span></label>
 <p class="hint">투고한 곡도 조회수 말고 다른 <a href="/about/#g-rule">수록 기준</a>은 똑같이 봅니다. 영상 설명이나 채널 소개 등에 AI로 만들었다고 밝힌 오리지널 곡이어야 합니다.</p>
 </fieldset>
 
@@ -97,7 +96,7 @@
 <ul>
 <li>운영자가 수록 기준을 확인하고 결과를 이메일로 알려 드립니다.</li>
 <li>차트에 실리면 실린 날부터 집계해, 그 주 차트(다음 월요일 오전 발표)부터 오릅니다.</li>
-<li>곡이 여러 곡이면 한 곡씩 따로 보내 주세요.</li>
+<li>곡이 여러 곡이면 이 양식으로 한 곡씩 따로 보내 주세요. 이메일로 보내신 곡은 받지 않습니다.</li>
 </ul>
 </aside>
 </div></section>
