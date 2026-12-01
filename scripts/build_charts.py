@@ -43,7 +43,6 @@ NEW1_FROM = "2026-11-30"   # 신곡 차트 창작자당 1곡이 시작되는 주
 CAP = 3                    # 종합 차트 곡 수(시범 운영 모든 창작자, 정식 운영 투고한 창작자)
 BASE_CAP = 1               # 정식 운영의 투고하지 않은 창작자
 NEW_DAYS = 28              # 신곡: 주 마지막 날 기준 발매 4주 이내
-VER = [(6, 1.3), (5.5, 1.2), (5, 1.1)]
 DAY = re.compile(r"^\d{4}-\d\d-\d\d$")
 URL = re.compile(r"^https?://\S+$", re.I)
 ORD = ["첫째", "둘째", "셋째", "넷째", "다섯째"]
@@ -72,21 +71,6 @@ def num(x) -> float:
         return float(x)
     except (TypeError, ValueError):
         return 0.0
-
-
-def vmult(s: dict) -> float:
-    x = num(s.get("sunoVer"))
-    for k, m in VER:
-        if x >= k:
-            return m
-    return 1.0
-
-
-def ver_label(s: dict):
-    x = num(s.get("sunoVer"))
-    if x < 5:
-        return None
-    return "v" + (str(int(x)) if x == int(x) else str(x))
 
 
 def kind(s: dict):
@@ -209,8 +193,7 @@ def views_of(s: dict, w: str) -> int:
 
 def score_of(s: dict, w: str) -> dict:
     n = views_of(s, w)
-    m = vmult(s)
-    return {"views": n, "mult": m, "score": jround(math.sqrt(n) * m)}
+    return {"views": n, "score": jround(math.sqrt(n))}  # 수노 버전 가산은 2026-12-01에 없앰
 
 
 def sub_since(songs: list[dict]) -> dict[str, str]:
@@ -264,15 +247,12 @@ def song_out(r: dict) -> dict:
         "title": s.get("title", ""),
         "artist": s.get("artist", ""),
         "creator": who(s),
-        "genre": s.get("genre") or "미분류",
-        "ver": ver_label(s),
         "url": s.get("url") if URL.match(str(s.get("url") or "")) else None,
         "kind": kind(s),
         "rank": r.get("rank"),
         "prev": r.get("prev"),
         "score": r["score"],
         "views": r["views"],
-        "mult": r["mult"],
     }
 
 
@@ -361,7 +341,7 @@ def build_week(songs: list[dict], w: str) -> dict:
     if not chart["pilot"]:
         top = next((x for x in chart["all"] if x["rank"] == 1), None)
         if top and top["score"] > 0:
-            champ = {k: top[k] for k in ("id", "title", "artist", "creator", "genre", "url", "score")}
+            champ = {k: top[k] for k in ("id", "title", "artist", "creator", "url", "score")}
     chart["champion"] = champ
     return chart
 

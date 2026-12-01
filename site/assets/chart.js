@@ -4,7 +4,7 @@
 const {esc, okUrl, add, md, num, disc, getJSON} = window.Orgel;
 const $ = s => document.querySelector(s);
 const NEW1_FROM = "2026-11-30";
-const S = {idx: null, chart: null, week: null, view: "all", genre: "", err: false};
+const S = {idx: null, chart: null, week: null, view: "all", err: false};
 
 const params = new URLSearchParams(location.search);
 if (["all", "new", "creators"].includes(params.get("t"))) S.view = params.get("t");
@@ -25,12 +25,11 @@ const chg = r => {
 };
 const exLabel = k => k === "op" ? "운영자 참여 앨범" : k === "corp" ? "기업 홍보곡" : "";
 const exTag = k => k ? `<span class="tag op">${exLabel(k)}</span>` : "";
-const verTag = v => v ? `<span class="tag ver">${esc(v)}</span>` : "";
 const listen = s => { const u = okUrl(s.url); return u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(s.title)} 유튜브에서 듣기">듣기</a>` : ""; };
-const detail = r => `조회 +${num(r.views)}${r.mult > 1 ? ` · 버전 ×${r.mult}` : ""}`;
+const detail = r => `조회 +${num(r.views)}`;
 const rkCell = (r, label) => `<div class="rk"><span class="n" ${r.rank == null ? `aria-label="${esc(label)}, 순위 없음"` : `aria-label="${r.rank}위"`}>${r.rank == null ? "–" : r.rank}</span>${chg(r)}</div>`;
 
-const songRow = r => `<li class="r">${rkCell(r, exLabel(r.kind))}${disc(r, "mini")}<div class="info"><b class="t">${esc(r.title)}</b><span class="a">${esc(r.artist)}</span><span><span class="tag">${esc(r.genre)}</span> ${verTag(r.ver)} ${exTag(r.kind)}</span></div><div class="end"><span class="sc"><b>${num(r.score)}점</b><small>${detail(r)}</small></span>${listen(r)}</div></li>`;
+const songRow = r => `<li class="r">${rkCell(r, exLabel(r.kind))}${disc(r, "mini")}<div class="info"><b class="t">${esc(r.title)}</b><span class="a">${esc(r.artist)}</span>${r.kind ? `<span>${exTag(r.kind)}</span>` : ""}</div><div class="end"><span class="sc"><b>${num(r.score)}점</b><small>${detail(r)}</small></span>${listen(r)}</div></li>`;
 
 const crRow = e => `<li class="r">${rkCell(e, exLabel(e.kind))}${disc(e.best, "mini")}<div class="info"><b class="t">${esc(e.name)}</b><span class="a">대표곡 ${esc(e.best.title)}</span>${e.kind ? `<span>${exTag(e.kind)}</span>` : ""}</div><div class="end"><span class="sc"><b>${num(e.score)}점</b><small>창작자 합계 ${num(e.total)}점</small></span>${listen(e.best)}</div></li>`;
 
@@ -53,9 +52,6 @@ function renderChart() {
   const c = S.chart, w = c.week;
   for (const b of document.querySelectorAll(".tab")) b.setAttribute("aria-selected", String(b.dataset.v === S.view));
   const part = S.view === "creators" ? null : c[S.view];
-  const genres = part ? [...new Set(c.all.map(r => r.genre))].sort((a, b) => a.localeCompare(b, "ko")) : [];
-  if (S.genre && !genres.includes(S.genre)) S.genre = "";
-  $("#chips").innerHTML = genres.length > 1 ? [["", "전체"], ...genres.map(g => [g, g])].map(([g, l]) => `<button class="chip" data-g="${esc(g)}" aria-pressed="${S.genre === g}">${esc(l)}</button>`).join("") : "";
 
   if (S.view === "creators") {
     const rows = c.creators, h = rows.find(e => e.rank === 1);
@@ -66,21 +62,21 @@ function renderChart() {
     }
     $("#how").innerHTML = `창작자마다 그 주 점수가 가장 높은 곡(대표곡)의 점수로 순위를 매깁니다. 대표곡 점수가 같으면 종합 차트에 오른 곡들의 점수 합계(창작자 합계)로 순서를 정합니다. 자세한 규칙은 <a href="/about/#g-kinds">차트 안내</a>에 있습니다.`;
   } else {
-    const list = part.filter(r => !S.genre || r.genre === S.genre);
+    const list = part;
     const h = list.find(r => r.rank != null);
     if (!list.length) {
-      $("#hero").innerHTML = `<p class="empty">${S.genre ? "이 장르의 곡이 이 주 차트에 없습니다." : S.view === "new" ? "이 주에는 발매 4주 이내 곡이 없습니다." : "이 주에는 차트에 오른 곡이 없습니다."}</p>`;
+      $("#hero").innerHTML = `<p class="empty">${S.view === "new" ? "이 주에는 발매 4주 이내 곡이 없습니다." : "이 주에는 차트에 오른 곡이 없습니다."}</p>`;
       $("#list").innerHTML = "";
     } else if (!h) {
       $("#hero").innerHTML = '<p class="empty">이 목록에는 순위를 매길 곡이 없습니다.</p>';
       $("#list").innerHTML = list.map(songRow).join("");
     } else {
-      $("#hero").innerHTML = `<div class="hero"><div class="big" aria-label="${h.rank}위">${h.rank}</div><div class="h-txt">${chg(h)}<h2>${esc(h.title)}</h2><p class="who">${esc(h.artist)} · ${esc(h.genre)} ${verTag(h.ver)}</p><p class="pts"><b>${num(h.score)}점</b>${detail(h)}</p><div class="acts">${listen(h)}</div></div>${disc(h, "disc spin")}</div>`;
+      $("#hero").innerHTML = `<div class="hero"><div class="big" aria-label="${h.rank}위">${h.rank}</div><div class="h-txt">${chg(h)}<h2>${esc(h.title)}</h2><p class="who">${esc(h.artist)}</p><p class="pts"><b>${num(h.score)}점</b>${detail(h)}</p><div class="acts">${listen(h)}</div></div>${disc(h, "disc spin")}</div>`;
       $("#list").innerHTML = list.filter(r => r !== h).map(songRow).join("");
     }
     $("#how").innerHTML = S.view === "new"
       ? `발매 4주 안의 곡만 모은 차트입니다. ${w >= NEW1_FROM ? "창작자마다 그 주 점수가 가장 높은 신곡 1곡만 오릅니다." : ""} 점수는 종합 차트와 같습니다. 자세한 규칙은 <a href="/about/#g-kinds">차트 안내</a>에 있습니다.`
-      : `점수는 그 주에 늘어난 유튜브 조회수의 제곱근에 수노 버전 가산을 곱해 매깁니다. 한 창작자의 곡은 ${c.pilot ? "시범 운영 기간에는 3곡까지" : "투고한 창작자는 3곡, 그 밖의 창작자는 1곡까지"} 오릅니다. 운영자 참여 앨범과 기업 홍보곡은 똑같이 집계하되 순위를 매기지 않습니다(–). 수록 기준과 집계 방법은 <a href="/about/">차트 안내</a>에 있습니다.`;
+      : `점수는 그 주에 늘어난 유튜브 조회수의 제곱근입니다. 한 창작자의 곡은 ${c.pilot ? "시범 운영 기간에는 3곡까지" : "투고한 창작자는 3곡, 그 밖의 창작자는 1곡까지"} 오릅니다. 운영자 참여 앨범과 기업 홍보곡은 똑같이 집계하되 순위를 매기지 않습니다(–). 수록 기준과 집계 방법은 <a href="/about/">차트 안내</a>에 있습니다.`;
   }
 
   const notes = [];
@@ -121,8 +117,6 @@ document.addEventListener("click", e => {
     renderWeek(); renderChart();
     return;
   }
-  const g = e.target.closest(".chip");
-  if (g) { S.genre = g.dataset.g; renderChart(); }
 });
 document.querySelector(".tabs").addEventListener("keydown", e => {
   if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
