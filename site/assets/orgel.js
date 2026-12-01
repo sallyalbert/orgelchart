@@ -16,7 +16,14 @@ const CASES = [["#7b4a29","#9c6439","#5b351c"],["#9b3b2a","#b85340","#6e271b"],[
 const CYLS = [["#c99638","#f4d47c","#86601d"],["#a9b0b8","#e8ebee","#6f767e"]];
 const TEETH = Array.from({length: 18}, (_, i) => `<rect x="${31 + i * 8}" y="80" width="5" height="21" rx="1.5" fill="#dde1e6"/>`).join("");
 const seed = id => { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; let x = h % 2147483646 + 1; return {h, r: () => (x = x * 16807 % 2147483647) / 2147483647}; };
+/* 커버: 투고 때 창작자가 사용에 동의하고 보낸 이미지만 쓴다(유튜브 썸네일 등 남의 이미지는 쓰지 않음).
+   data/covers.json {"<곡 id>": "<파일 이름>"} — scripts/add_cover.py가 만든다. 커버가 있는 곡은 오르골 그림 대신 커버를 보여 준다 */
+let COV = {}, covBase = "/covers/";
+const setCovers = (m, base) => { COV = m && typeof m === "object" ? m : {}; if (base) covBase = base; };
+const coverOf = s => { const f = s && COV[s.id]; return typeof f === "string" && /^[\w.-]+\.(jpe?g|png|webp)$/i.test(f) ? covBase + f : ""; };
 function disc(s, cls, extra = "") {
+  const cv = coverOf(s);
+  if (cv) return `<img class="${cls} cov" ${extra} src="${esc(cv)}" alt="" decoding="async">`;
   const id = s.id, g = seed(id), k = "c" + g.h + Math.random().toString(36).slice(2, 6), cg = seed(s.creator || s.artist || "");
   cg.r();
   const cs = CASES[Math.floor(cg.r() * CASES.length)], cy = CYLS[cg.r() < .5 ? 0 : 1], pts = [];
@@ -58,6 +65,6 @@ function toast(msg) {
   t.textContent = msg; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 2600);
 }
 
-window.Orgel = {esc, okUrl, okMail, isDay, add, md, num, today, disc, getJSON, site, fillContact, toast};
+window.Orgel = {esc, okUrl, okMail, isDay, add, md, num, today, disc, setCovers, coverOf, getJSON, site, fillContact, toast};
 document.addEventListener("DOMContentLoaded", () => { fillContact(); });
 })();

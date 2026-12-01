@@ -15,6 +15,8 @@
 | `db/meta.json` | `{"weekStart": "집계 중인 주의 월요일"}` (데이터베이스 meta/state의 weekStart) |
 | `scripts/build_charts.py` | 위 두 파일로 새로 마감된 주의 차트 파일과 index.json을 만든다 |
 | `scripts/make_cards.py` | 차트 파일로 인스타그램 카드 뉴스(1080×1350) PNG와 게시 문안을 만든다. 투표용 스토리(1080×1920)는 `--poll`일 때만(보류 중). 템플릿은 `scripts/cards/card.html`. 플레이라이트와 크로미움 필요 |
+| `scripts/add_cover.py` | 투고 때 받은 커버(사용 동의한 것만)를 600×600 JPEG로 줄여 `site/covers/<곡 id>.jpg`에 넣고 `site/data/covers.json`을 다시 쓴다. `--remove`로 빼기, `--list`로 목록 |
+| `site/covers/` | 커버 이미지. covers.json에 있는 곡만 차트·카드에서 오르골 그림 대신 커버로 보인다. 유튜브 썸네일 등 남의 이미지는 넣지 않는다 |
 | `site/cards/<주>/` | 위 도구의 결과. orgelchart.com/cards/ 에서 휴대폰으로 내려받음(메뉴에 없음, 검색 제외). 최근 8주만 남김 |
 
 데이터의 원본은 claude.ai 차트 아티팩트(운영자 작업대)의 데이터베이스다. 이 저장소는 매주 그 내용을 받아 공개용 파일을 만든다.
@@ -36,6 +38,13 @@
 - `op`(운영자 참여)·`corp`(기업 홍보곡)는 같은 방식으로 집계하되 순위 숫자 없이 '–', 1위 배지 없음
 - 투고로 받은 곡은 데이터베이스에 `sub: true`를 넣어 기록해 둔다(지금은 순위·곡 수에 쓰지 않음)
 - 지난 차트 메뉴는 정식 주만 보여 준다(시범 주는 목록에 없음)
+- 투고한 곡(sub·fromSub)이 처음 종합 10위 안, 종합 1위, 신곡 차트 1위에 오르면 `build_charts.py`가 '투고곡 소식'으로 출력한다 → 창작자에게 이메일로 알림
+
+## 커버 넣기
+
+1. 네티파이 Forms의 투고에서 커버 파일을 내려받는다(커버 사용 동의가 '예'인 것만)
+2. `python3 scripts/add_cover.py <유튜브 주소 또는 곡 id> <파일>`
+3. 작업 브랜치에서 커밋 → PR → main에 합칠 때 `[skip netlify]`면 다음 주간 집계 배포 때 함께 공개된다
 
 ## 지난 주를 다시 만들어야 할 때
 

@@ -328,6 +328,30 @@ def build_week(songs: list[dict], w: str) -> dict:
     return chart
 
 
+def sub_news(songs: list[dict], c: dict) -> list[str]:
+    """투고한 곡(sub·fromSub)이 그 주에 처음 종합 10위 안, 종합 1위, 신곡 차트 1위에 오르면 알릴 거리.
+    이메일_안내문.md 6절 '순위 소식'으로 창작자에게 알린다."""
+    subs = {s["id"] for s in songs if s.get("sub") or s.get("fromSub")}
+    if not subs:
+        return []
+    past10 = set()
+    for p in CHARTS.glob("*.json"):
+        if p.stem < c["week"]:
+            pc = json.loads(p.read_text(encoding="utf-8"))
+            past10 |= {x["id"] for x in pc.get("all", []) if x.get("rank") and x["rank"] <= 10}
+    out = []
+    for x in c["all"]:
+        if x["id"] in subs and x["rank"]:
+            if x["rank"] == 1:
+                out.append(f"종합 1위: 「{x['title']}」 · {x['artist']} (배지는 요청하면 보냄)")
+            elif x["rank"] <= 10 and x["id"] not in past10:
+                out.append(f"처음 종합 10위 안({x['rank']}위): 「{x['title']}」 · {x['artist']}")
+    for x in c["new"]:
+        if x["id"] in subs and x["rank"] == 1:
+            out.append(f"신곡 차트 1위: 「{x['title']}」 · {x['artist']}")
+    return out
+
+
 def kind_of_creator(e: dict, rows: list[dict]):
     if not e["ex"]:
         return None
@@ -434,6 +458,9 @@ def main(argv=None) -> int:
                       f"신곡 {len(c['new'])}곡, 창작자 {len(c['creators'])}팀")
         for x in top:
             report.append(f"   {x['rank']}. {x['title']} · {x['artist']} {x['score']}점 (+{x['views']:,})")
+        news = sub_news(songs, c)
+        report.append("   투고곡 소식: " + ("없음" if not news else f"{len(news)}건 (이메일_안내문 6절로 알림)"))
+        report.extend("   - " + n for n in news)
         if not a.check:
             write_json(CHARTS / f"{w}.json", c)
 

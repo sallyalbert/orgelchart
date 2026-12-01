@@ -1,7 +1,7 @@
 /* 오르골 차트: 주간 차트 화면
    계산은 scripts/build_charts.py가 미리 해 두고, 여기서는 data/charts/<주>.json을 읽어 보여 주기만 한다. */
 (() => {
-const {esc, okUrl, add, md, num, disc, getJSON} = window.Orgel;
+const {esc, okUrl, add, md, num, disc, setCovers, getJSON} = window.Orgel;
 const $ = s => document.querySelector(s);
 const NEW1_FROM = "2026-11-30";
 const S = {idx: null, chart: null, week: null, view: "all", err: false};
@@ -127,7 +127,9 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
 
 (async () => {
   try {
-    S.idx = await getJSON("/data/index.json");
+    const [idx, cov] = await Promise.all([getJSON("/data/index.json"), getJSON("/data/covers.json").catch(() => ({}))]);
+    S.idx = idx;
+    setCovers(cov);
     if (S.idx.latest) {
       const want = params.get("w"), arc = S.idx.archive || [];
       S.week = want && (want === S.idx.latest || arc.includes(want)) ? want : S.idx.latest;
