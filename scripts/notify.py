@@ -8,7 +8,8 @@ build_charts.py가 만든 build/notices.json을 읽어, 차트 갱신이 끝난 
   new1    그 주 신곡 1위 (월요일 발표 때)
 
 받는 주소는 저장소에 두지 않는다. 그때마다 네티파이 투고 양식(song-submission)의 접수 기록에서
-유튜브 영상 ID가 같은 가장 최근 투고의 이메일을 찾아 쓴다. 주소는 화면·기록·파일 어디에도 찍지 않는다.
+유튜브 영상 ID가 같은 가장 최근 투고의 이메일을 찾아 쓴다. 영상 ID로 못 찾으면 곡명+아티스트가 같은 투고로 찾는다
+(투고와 다른 영상 링크로 차트에 넣었을 때). 주소는 화면·기록·파일 어디에도 찍지 않는다.
 
 기록: 수록 알림을 보냈거나, 투고 기록을 찾지 못하면 data/milestones.csv에 (곡 id, listed)를 남긴다.
       보내기에 실패하면 남기지 않아 다음 갱신 때 다시 보낸다.
@@ -196,8 +197,15 @@ def _get(url: str, token: str):
     raise RuntimeError("네티파이 API에 닿지 못함")
 
 
+def name_key(title: str, artist: str) -> str:
+    """곡명+아티스트로 찾을 때 쓰는 열쇠: 대소문자·띄어쓰기·문장부호를 가리지 않음"""
+    norm = lambda x: "".join(ch for ch in str(x or "").casefold() if ch.isalnum())
+    return f"{norm(title)}|{norm(artist)}"
+
+
 def submitters(token: str, site: str) -> dict[str, str]:
-    """유튜브 영상 ID → 그 영상의 가장 최근 투고 이메일"""
+    """유튜브 영상 ID → 그 영상의 가장 최근 투고 이메일.
+    곡을 투고와 다른 영상 링크로 넣었을 때를 위해 '곡명|아티스트' 열쇠(name_key)로도 찾을 수 있게 함께 담는다."""
     api = "https://api.netlify.com/api/v1"
     forms = _get(f"{api}/sites/{urllib.parse.quote(site)}/forms", token)
     form = next((f for f in forms if f.get("name") == FORM), None)
@@ -215,14 +223,17 @@ def submitters(token: str, site: str) -> dict[str, str]:
     out: dict[str, tuple[str, str]] = {}
     for s in subs:
         d = s.get("data") or {}
-        vid = S.video_id(d.get("youtube_url") or "")
         mail = (d.get("email") or s.get("email") or "").strip()
-        if not vid or "@" not in mail or len(mail) > 120:
+        if "@" not in mail or len(mail) > 120:
             continue
         when = s.get("created_at") or ""
-        if vid not in out or when > out[vid][0]:
-            out[vid] = (when, mail)
-    return {v: m for v, (_, m) in out.items()}
+        keys = [S.video_id(d.get("youtube_url") or "")]
+        if d.get("song_title") and d.get("artist"):
+            keys.append(name_key(d["song_title"], d["artist"]))
+        for k in filter(None, keys):
+            if k not in out or when > out[k][0]:
+                out[k] = (when, mail)
+    return {k: m for k, (_, m) in out.items()}
 
 
 # ---------------------------------------------------------------- 보내기
@@ -325,7 +336,7 @@ def main(argv=None) -> int:
         n0 = g[0]
         what = f"{' + '.join(LABEL[n['kind']] for n in g)} 「{n0['title']}」 · {n0['artist']}"
         has_listed = n0["kind"] == "listed"
-        to = who.get(n0["video"])
+        to = who.get(n0["video"]) or who.get(name_key(n0["title"], n0["artist"]))
         if not to:
             lines.append(f"- 투고 기록에서 이메일을 찾지 못함 — 직접 보내 주세요: {what}")
             results += [{"kind": n["kind"], "id": sid, "status": "no-email"} for n in g]
