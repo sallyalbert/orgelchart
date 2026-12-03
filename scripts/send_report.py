@@ -52,8 +52,8 @@ def compose(ann: dict, summary: str, caption: str, cards: list[Path]) -> dict:
         parts.append("이번 주는 카드를 만들지 못했습니다. 깃허브 Actions 기록을 확인해 주세요.")
     parts.append("카드는 https://orgelchart.com/cards/ 에서도 내려받을 수 있습니다." if cards else "")
     if ann.get("news"):
-        parts.append("투고곡 소식이 있습니다. 이메일_안내문 6절로 창작자에게 알려 주세요:\n"
-                     + "\n".join("- " + n for n in ann["news"]))
+        parts.append("투고곡 소식은 투고자에게 자동 메일로 보냈습니다. 아래 요약의 '투고자 자동 메일'에서 "
+                     "'직접 보내 주세요'라고 나온 곡만 이메일_안내문 6절로 보내 주세요.")
     parts.append("── 인스타그램 캡션 ──\n" + caption.strip() if caption.strip() else "")
     parts.append("── 오늘 요약 (조회수 숫자는 뺐습니다) ──\n" + strip_views(summary).replace("### ", "").replace("## ", "").strip())
     parts.append("이 메일은 깃허브 Actions가 월요일 오전 10시 갱신 때 자동으로 보냅니다.")

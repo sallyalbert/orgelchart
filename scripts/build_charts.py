@@ -13,6 +13,7 @@
 출력
   site/data/chart.json   화면이 읽는 파일 (저장소에 올리지 않음. 매일 새로 만들어 배포만 한다)
   build/announce.json    월요일 발표가 있을 때 그 내용 (카드·요약용)
+  build/notices.json     투고자에게 보낼 자동 메일 목록(수록 알림·순위 소식). scripts/notify.py가 보낸다
   build/summary.md       깃허브 Actions 요약
   data/champions.csv, data/milestones.csv   월요일 발표 때 한 줄씩 더함
 
@@ -49,6 +50,7 @@ SUMMARY = ROOT / "build" / "summary.md"
 CHART = ROOT / "site" / "data" / "chart.json"
 CHAMPS = ROOT / "data" / "champions.csv"
 MILES = ROOT / "data" / "milestones.csv"
+NOTICES = ROOT / "build" / "notices.json"
 CARDS = ROOT / "site" / "cards"
 
 CUTOFF = "2026-06-23"      # 이 날 이후 발매곡만
@@ -140,7 +142,7 @@ def build(songs: list[dict], views: dict, today: dt.date) -> tuple[list, list, l
             "id": s["id"], "title": s["title"], "artist": s["artist"], "creator": s["creator"],
             "url": s["url"], "kind": s["kind"], "views": n, "released": s["released"],
             "isNew": bool(s["added"]) and s["added"] > add(t, -7),
-            "sub": s["sub"],
+            "sub": s["sub"], "video": s["video"],
         })
     all_rows = ranked(base, CAP_ALL)
     new_from = add(t, -(NEW_DAYS - 1))
@@ -162,22 +164,47 @@ def announce(all_rows, new_rows, week: str, champs: list[dict], miles: list[dict
     if official and top and not any(c["week"] == week for c in champs):
         champ = {"week": week, "name": week_name(week), **{k: top[k] for k in ("id", "title", "artist", "creator", "url")}}
         champs.append(champ)
-    news = []
+    news, notices = [], []
     done = {(m["id"], m["kind"]) for m in miles}
+
+    def note(kind: str, r: dict) -> None:
+        notices.append({"kind": kind, "id": r["id"], "video": r["video"], "title": r["title"], "artist": r["artist"],
+                        "rank": r["rank"], "week": week, "name": week_name(week), "official": official})
+
     for r in all_rows:
         if not r.get("sub") or not r["rank"]:
             continue
         if r["rank"] == 1 and (r["id"], "all1") not in done:
             news.append(f"처음 누적 차트 1위: 「{r['title']}」 · {r['artist']}")
             miles.append({"id": r["id"], "kind": "all1", "week": week})
+            if (r["id"], "all10") not in done:   # 1위로 바로 오르면 '10위 안' 소식은 따로 보내지 않는다
+                miles.append({"id": r["id"], "kind": "all10", "week": week})
+            note("all1", r)
         elif r["rank"] <= 10 and (r["id"], "all10") not in done:
             news.append(f"처음 누적 차트 10위 안({r['rank']}위): 「{r['title']}」 · {r['artist']}")
             miles.append({"id": r["id"], "kind": "all10", "week": week})
+            note("all10", r)
     if top and top.get("sub"):
         news.append(f"신곡 차트 1위: 「{top['title']}」 · {top['artist']}" + (" (배지는 요청하면 보냄)" if official else " (시범 주라 배지 없음)"))
+        note("new1", top)
     return {"week": week, "name": week_name(week), "pilot": not official, "champion": champ or (
         {k: top[k] for k in ("id", "title", "artist", "creator", "url")} if top else None), "recorded": bool(champ),
-        "news": news}
+        "news": news, "notices": notices}
+
+
+def listed(all_rows, new_rows, miles: list[dict]) -> list[dict]:
+    """차트에 처음 보이는 투고곡 → 수록 알림 대상. 기록(milestones의 listed)은 메일을 보낸 뒤 notify.py가 남긴다."""
+    done = {(m["id"], m["kind"]) for m in miles}
+    rank_new = {r["id"]: r["rank"] for r in new_rows}
+    out, seen = [], set()
+    for r in all_rows + new_rows:
+        if not r.get("sub") or r["id"] in seen or (r["id"], "listed") in done:
+            continue
+        seen.add(r["id"])
+        a = next((x["rank"] for x in all_rows if x["id"] == r["id"]), None)
+        out.append({"kind": "listed", "id": r["id"], "video": r["video"], "title": r["title"], "artist": r["artist"],
+                    "rankAll": a, "rankNew": rank_new.get(r["id"]), "isNew": r["id"] in rank_new})
+    return out
 
 
 # ---------------------------------------------------------------- 실행
@@ -254,8 +281,11 @@ def main(argv=None) -> int:
         lines += ["", f"### 월요일 발표: {ann['name']}{' (시범)' if ann['pilot'] else ''}"]
         c = ann["champion"]
         lines.append(f"신곡 1위: 「{c['title']}」 · {c['artist']}" + (" — 역대 1위에 기록함" if ann["recorded"] else "") if c else "신곡 차트에 곡이 없음")
-        lines.append("투고곡 소식: " + ("없음" if not ann["news"] else f"{len(ann['news'])}건 (이메일_안내문 6절로 알림)"))
+        lines.append("투고곡 소식: " + ("없음" if not ann["news"] else f"{len(ann['news'])}건 (자동 메일로 알림)"))
         lines += ["- " + n for n in ann["news"]]
+    todo = listed(all_rows, new_rows, miles)
+    if todo:
+        lines += ["", "### 수록 알림 대상 (차트에 처음 진입한 투고곡, 자동 메일)"] + [f"- 「{t['title']}」 · {t['artist']}" for t in todo]
     report = "\n".join(lines)
     print(report)
 
@@ -263,6 +293,7 @@ def main(argv=None) -> int:
         print("\n(검사만 했습니다. 파일은 쓰지 않았습니다)")
         return 0
     write_json(CHART, chart)
+    write_json(NOTICES, {"date": today.isoformat(), "week": this_week, "items": todo + (ann["notices"] if ann else [])})
     SUMMARY.parent.mkdir(parents=True, exist_ok=True)
     SUMMARY.write_text(report + "\n", encoding="utf-8")
     if ann:

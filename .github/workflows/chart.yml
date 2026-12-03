@@ -5,6 +5,8 @@
 # 월요일 오전 10시가 지나면 그 전주의 신곡 1위를 발표한다: 카드와 역대 신곡 1위 기록(숫자 없음)만 커밋한다.
 #
 # 월요일 발표가 있으면 운영자에게 카드 5장과 캡션·요약을 메일로 보낸다(Resend).
+# 투고곡이 차트에 처음 진입하면 수록 알림을, 월요일 발표에서 순위 소식이 있으면 축하 메일을 투고자에게 보낸다
+# (받는 주소는 그때마다 네티파이 투고 기록에서 찾고, 저장소에는 남기지 않는다).
 #
 # 필요한 깃허브 Secrets: YOUTUBE_API_KEY, NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID
 # 있으면 쓰는 Secret: RESEND_API_KEY(월요일 메일). 받는 주소를 바꾸려면 저장소 Variables에 REPORT_TO
@@ -107,6 +109,15 @@ jobs:
             npx -y "$NETLIFY_CLI" deploy --no-build --dir site --functions netlify/functions --alias preview --message "$msg"
           fi
 
+      - name: 투고자 자동 메일 — 수록 알림·순위 소식 (정식 배포 때만)
+        if: env.DEPLOY_MODE == 'production'
+        continue-on-error: true
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: python3 scripts/notify.py
+
       - name: 월요일 메일 보내기 (정식 배포 때만)
         if: env.DEPLOY_MODE == 'production' && hashFiles('build/announce.json') != ''
         continue-on-error: true
@@ -115,13 +126,17 @@ jobs:
           REPORT_TO: ${{ vars.REPORT_TO }}
         run: python3 scripts/send_report.py
 
-      - name: 월요일 기록 커밋 (정식 배포 때만)
-        if: env.DEPLOY_MODE == 'production' && hashFiles('build/announce.json') != ''
+      - name: 기록 커밋 — 월요일 발표·수록 알림 (정식 배포 때만)
+        if: env.DEPLOY_MODE == 'production' && hashFiles('build/notices.json') != ''
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/champions.csv data/milestones.csv site/cards
           if git diff --cached --quiet; then exit 0; fi
-          name=$(python3 -c "import json;print(json.load(open('build/announce.json'))['name'])")
-          git commit -m "월요일 발표: ${name} [skip netlify]"
+          if [ -f build/announce.json ]; then
+            name=$(python3 -c "import json;print(json.load(open('build/announce.json'))['name'])")
+            git commit -m "월요일 발표: ${name} [skip netlify]"
+          else
+            git commit -m "수록 알림 기록 $(TZ=Asia/Seoul date '+%Y-%m-%d') [skip netlify]"
+          fi
           git push origin "HEAD:${CHART_REF}" || { git pull --rebase origin "${CHART_REF}" && git push origin "HEAD:${CHART_REF}"; }
