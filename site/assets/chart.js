@@ -21,7 +21,7 @@ const exShort = k => k === "op" ? "운영자<br>참여" : k === "corp" ? "기업
 const newTag = r => r.isNew ? '<span class="chg new" title="최근 7일 안에 차트에 실린 곡">NEW</span>' : "";
 const listen = s => { const u = okUrl(s.url); return u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(s.title)} 유튜브에서 듣기">듣기</a>` : ""; };
 const views = r => `<b>${num(r.views)}회</b><small>${md(r.released)} 발매</small>`;
-const rkCell = r => `<div class="rk">${r.rank == null ? (r.kind ? `<span class="exk" aria-label="${esc(exLabel(r.kind))}, 순위 없음">${exShort(r.kind)}</span>` : '<span class="n" aria-label="순위 없음">–</span>') : `<span class="n" aria-label="${r.rank}위">${r.rank}</span>`}${newTag(r)}</div>`;
+const rkCell = r => `<div class="rk">${r.rank == null ? (r.kind ? `<span class="exk ${r.kind}" aria-label="${esc(exLabel(r.kind))}, 순위 없음">${exShort(r.kind)}</span>` : '<span class="n" aria-label="순위 없음">–</span>') : `<span class="n" aria-label="${r.rank}위">${r.rank}</span>`}${newTag(r)}</div>`;
 const songRow = r => `<li class="r">${rkCell(r)}${disc(r, "mini")}<div class="info"><b class="t">${esc(r.title)}</b><span class="a">${esc(r.artist)}</span></div><div class="end"><span class="sc" aria-label="유튜브 조회수 ${num(r.views)}회">${views(r)}</span>${listen(r)}</div></li>`;
 
 function renderChart() {

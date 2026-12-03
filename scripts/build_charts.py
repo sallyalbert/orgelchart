@@ -20,7 +20,7 @@
   누적 차트: 2026-06-23 이후 발매곡 전체, 누적 조회수 순, 창작자당 3곡
   신곡 차트: 발매 8주(56일) 이내, 누적 조회수 순, 창작자당 1곡
   운영자 참여(op)·기업 홍보곡(corp): 순위 번호 없이 '–', 다른 곡 순위에서 뺌
-  운영자가 찾은 곡은 조회수 5,000회 이상(투고곡·수노 v6·v6-wild 곡은 제한 없음). 미달이면 화면에서 숨김
+  운영자가 찾은 곡은 조회수 5,000회 이상(투고곡은 제한 없음). 미달이면 화면에서 숨김 (수노 v6 예외는 2026-12-04에 없앰)
   매일 오전 10시 갱신, 매주 월요일 오전 10시 기준 신곡 차트 1위를 그 전주(월~일)의 신곡 1위로 기록
   1위 기록과 배지는 정식 운영(2027-01-04 주)부터. 시범 주에는 기록하지 않음
 
@@ -56,7 +56,6 @@ OFFICIAL = "2027-01-04"    # 정식 운영 첫 주(월). 신곡 1위 기록과 �
 NEW_DAYS = 56              # 신곡: 발매 8주 이내 (2026-12-04 결정. 곡이 늘면 28일로)
 CAP_ALL, CAP_NEW = 3, 1
 MIN_VIEWS = 5000
-NO_MIN = {"v6", "v6-wild"}
 ANNOUNCE_HOUR = 10
 KST = dt.timezone(dt.timedelta(hours=9))
 ORD = ["첫째", "둘째", "셋째", "넷째", "다섯째"]
@@ -134,7 +133,7 @@ def build(songs: list[dict], views: dict, today: dt.date) -> tuple[list, list, l
             gone.append(s)
             continue
         n = got[s["video"]]
-        if not s["sub"] and s["suno"] not in NO_MIN and n < MIN_VIEWS:
+        if not s["sub"] and n < MIN_VIEWS:
             hidden.append({**s, "views": n})
             continue
         base.append({
