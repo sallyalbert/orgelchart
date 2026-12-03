@@ -1,0 +1,4 @@
+build/
+site/data/chart.json
+__pycache__/
+*.pyc

@@ -42,7 +42,7 @@
 
 <div class="two">
 <div class="fld"><label for="f-title">곡명 <span class="req" aria-hidden="true">*</span></label><input id="f-title" name="song_title" maxlength="100" required autocomplete="off"></div>
-<div class="fld"><label for="f-artist">아티스트 <span class="req" aria-hidden="true">*</span></label><input id="f-artist" name="artist" maxlength="60" required autocomplete="off" aria-describedby="h-artist"><p class="hint" id="h-artist">이미 차트에 실린 창작자라면 차트에 보이는 이름 그대로</p></div>
+<div class="fld"><label for="f-artist">아티스트 <span class="req" aria-hidden="true">*</span></label><input id="f-artist" name="artist" maxlength="60" required autocomplete="off" aria-describedby="h-artist"><p class="hint" id="h-artist">이미 차트에 오른 창작자라면 차트에 보이는 이름 그대로</p></div>
 </div>
 
 <div class="fld"><label for="f-url">유튜브 링크 <span class="req" aria-hidden="true">*</span></label><input id="f-url" name="youtube_url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" required aria-describedby="h-url"><p class="hint" id="h-url">곡 하나를 담은 영상(공식 뮤직비디오, 리릭 비디오, 음원 영상)</p></div>
@@ -58,7 +58,7 @@
 <legend>확인해 주세요</legend>
 <label class="ck" for="c-ai"><input type="checkbox" id="c-ai" name="confirm_ai_made" value="예" required>AI(수노 등)로 직접 만든 곡입니다. <span class="req" aria-hidden="true">*</span></label>
 <label class="ck" for="c-paid"><input type="checkbox" id="c-paid" name="confirm_paid_plan" value="예" required>유료 플랜에서 만들어 상업적으로 쓸 수 있는 곡입니다. <span class="req" aria-hidden="true">*</span></label>
-<label class="ck" for="c-list"><input type="checkbox" id="c-list" name="confirm_listing" value="예" required>오르골 차트에 곡 정보와 유튜브 링크를 싣는 데 동의합니다. <span class="req" aria-hidden="true">*</span></label>
+<label class="ck" for="c-list"><input type="checkbox" id="c-list" name="confirm_listing" value="예" required>오르골 차트에 곡 정보와 유튜브 링크를 올리는 데 동의합니다. <span class="req" aria-hidden="true">*</span></label>
 <p class="hint">투고한 곡도 조회수 말고 다른 <a href="/about/#g-rule">수록 기준</a>은 똑같이 봅니다. 영상 설명이나 채널 소개 등에 AI로 만들었다고 밝힌 오리지널 곡이어야 합니다.</p>
 </fieldset>
 
@@ -87,15 +87,15 @@
 </div>
 <h3 style="margin-top:28px">투고하면 달라지는 것</h3>
 <ul>
-<li>조회수와 관계없이 싣습니다. 운영자가 찾아 싣는 곡은 유튜브 조회수 5,000회 이상이어야 합니다.</li>
+<li>조회수와 관계없이 받습니다. 운영자가 찾아 올리는 곡은 유튜브 조회수 5,000회 이상이어야 합니다.</li>
 <li>커버를 함께 보내 주시면 차트와 인스타그램 카드에서 오르골 그림 대신 커버로 보여 드립니다.</li>
-<li>실렸는지, 그리고 처음 종합 10위 안에 들거나 1위에 올랐을 때 이메일로 알려 드립니다.</li>
+<li>차트에 진입했는지, 그리고 처음 누적 차트 10위 안에 진입하거나 누적·신곡 차트 1위에 올랐을 때 이메일로 알려 드립니다.</li>
 </ul>
-<p>순위와 점수는 투고 여부와 관계없이 똑같이 매깁니다. <a href="/about/#g-sub">자세히 보기</a></p>
+<p>투고 여부는 순위에 영향을 주지 않습니다. <a href="/about/#g-sub">자세히 보기</a></p>
 <h3 style="margin-top:28px">보낸 뒤에는</h3>
 <ul>
 <li>운영자가 수록 기준을 확인하고 결과를 이메일로 알려 드립니다.</li>
-<li>차트에 실리면 실린 날부터 집계해, 그 주 차트(다음 월요일 오전 발표)부터 오릅니다.</li>
+<li>수록이 정해지면 다음 날 오전 10시 갱신부터 차트에 진입합니다.</li>
 <li>곡이 여러 곡이면 이 양식으로 한 곡씩 따로 보내 주세요. 이메일로 보내신 곡은 받지 않습니다.</li>
 </ul>
 </aside>
@@ -104,6 +104,7 @@
 <footer class="foot band"><div class="wrap">
 <p>오르골 차트 · AI Music Chart · AI 음악 차트</p>
 <p><span data-contact="문의 "></span> <span data-instagram=" · "></span></p>
+<p class="legal">조회수 출처: YouTube · 순위는 오르골 차트가 정합니다 · 이 사이트를 이용하면 <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube 서비스 약관</a>에 동의하는 것으로 봅니다 · <a href="/privacy/">개인정보처리방침</a></p>
 </div></footer>
 <script src="/assets/orgel.js"></script>
 <script src="/assets/submit.js"></script>

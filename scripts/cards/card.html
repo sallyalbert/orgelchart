@@ -7,14 +7,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=block" rel="stylesheet">
 <style>
-/* 인스타그램 카드 뉴스(1080×1350)와 스토리(1080×1920). scripts/make_cards.py가 이 페이지를 열어 그림으로 저장한다.
-   주소: card.html?w=<주 월요일>&s=<cover|all-1|all-2|new|creators|outro|story>  */
+/* 인스타그램 카드 뉴스(1080×1350). scripts/make_cards.py가 이 페이지를 열어 그림으로 저장한다.
+   주소: card.html?s=<cover|new|all|submit|outro>. 데이터는 site/data/chart.json과 build/announce.json.
+   조회수 숫자는 넣지 않는다(YouTube API 정책: 받은 숫자를 30일 넘게 남기지 않음) */
 :root{--red:#a8142d;--deep:#7e0f22;--sun:#e9b949;--cream:#f6dc9a;--ink:#151211;--mut:#6b625c;--line:#e8e1da;--blue:#1f5fd6}
 *{box-sizing:border-box;margin:0}
 html,body{width:1080px;overflow:hidden}
 body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
 .card{width:1080px;height:1350px;position:relative;overflow:hidden}
-.story{height:1920px}
 .d{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:400;letter-spacing:-.01em}
 .red{background:var(--red);color:#fff}
 .brand{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:30px}
@@ -36,7 +36,7 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .list .head{background:var(--red);color:#fff;padding:56px 72px 40px}
 .list .head .k{font-size:28px;font-weight:700;color:var(--cream)}
 .list .head h1{font-size:76px;line-height:1.05;margin-top:10px}
-.list .head .sub{margin-top:10px;font-size:28px;font-weight:700}
+.list .head .hsub{margin-top:10px;font-size:28px;font-weight:700}
 .rows{list-style:none;padding:12px 72px 0}
 .row{display:grid;grid-template-columns:96px 84px minmax(0,1fr) auto;gap:22px;align-items:center;height:var(--rh,86px);border-bottom:2px solid var(--line)}
 .row:last-child{border-bottom:0}
@@ -45,6 +45,9 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .chg{font-size:22px;font-weight:700;margin-top:4px}
 .up{color:var(--red)}.dn{color:var(--blue)}.eq{color:var(--mut)}
 .new{background:var(--sun);color:var(--ink);border-radius:6px;padding:1px 8px;font-size:18px}
+.exk{display:inline-block;border:3px solid transparent;border-radius:8px;padding:5px 8px;font-size:20px;font-weight:700;line-height:1.25;text-align:center;white-space:nowrap}
+.exk.corp{background:var(--mut);color:#fff}
+.exk.op{border-color:var(--red);color:var(--red)}
 .row svg,.row .cov{width:84px;height:84px;display:block}
 .cov{object-fit:cover;border-radius:12px}
 .tx{min-width:0}
@@ -52,8 +55,7 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .tx span{display:block;font-size:25px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .tag{font-style:normal;display:inline-block;background:var(--ink);color:#fff;border-radius:6px;padding:0 8px;font-size:19px;font-weight:700;margin-left:8px;vertical-align:3px}
 .sc{text-align:right;white-space:nowrap}
-.sc b{display:block;font-family:'Black Han Sans',sans-serif;font-weight:400;font-size:38px}
-.sc span{font-size:21px;color:var(--mut)}
+.sc span{font-size:24px;font-weight:700;color:var(--mut)}
 .list .foot{color:var(--mut)}
 /* 마지막 장 */
 .outro{padding:0 96px;display:flex;flex-direction:column;justify-content:center}
@@ -70,18 +72,6 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .sub .rule{margin-top:44px;background:rgba(0,0,0,.18);border-radius:20px;padding:24px 28px;font-size:32px;line-height:1.5}
 .sub .rule b{color:var(--sun)}
 .sub .url{margin-top:44px;align-self:flex-start;background:#fff;color:var(--red);border-radius:22px;padding:22px 36px;font-size:50px;font-weight:900}
-/* 스토리 */
-.st{padding:290px 72px 0}
-.st .k{font-size:34px;font-weight:700;color:var(--cream)}
-.st h1{font-size:104px;line-height:1.08;margin-top:24px}
-.st .pg{display:inline-block;margin-top:28px;border:3px solid var(--cream);color:var(--cream);border-radius:999px;padding:2px 20px;font-size:30px;font-weight:700}
-.cands{list-style:none;padding:0;margin-top:44px;display:grid;gap:22px}
-.cand{display:grid;grid-template-columns:92px 96px minmax(0,1fr);gap:24px;align-items:center;background:rgba(255,255,255,.1);border-radius:24px;padding:18px 26px}
-.cand .num{font-size:64px;color:var(--sun);text-align:center}
-.cand svg,.cand .cov{width:96px;height:96px;display:block}
-.cand b{display:block;font-size:42px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cand span{display:block;font-size:30px;color:var(--cream);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st .note{position:absolute;left:72px;right:72px;bottom:300px;text-align:center;font-size:28px;color:var(--cream)}
 </style>
 </head>
 <body>
@@ -89,66 +79,42 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 <script src="/site/assets/orgel.js"></script>
 <script>
 (async () => {
-const {esc, md, num, disc, setCovers} = window.Orgel;
-const q = new URLSearchParams(location.search), w = q.get("w"), s = q.get("s") || "cover";
-const c = await (await fetch(`/site/data/charts/${w}.json`, {cache: "no-cache"})).json();
+const {esc, md, disc, setCovers} = window.Orgel;
+const q = new URLSearchParams(location.search), s = q.get("s") || "cover";
+const c = await (await fetch("/site/data/chart.json", {cache: "no-cache"})).json();
+const ann = await (await fetch("/build/announce.json", {cache: "no-cache"})).json();
 setCovers(await fetch("/site/data/covers.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : {}).catch(() => ({})), "/site/covers/");
-const pilot = c.pilot ? " (시범)" : "";
-const range = `${md(c.week)} – ${md(c.end)}`;
-const exLabel = k => k === "op" ? "운영자 참여" : k === "corp" ? "기업 홍보곡" : "";
-const chg = r => {
-  if (!c.hasPrev || r.rank == null) return "";
-  if (r.prev == null) return '<span class="chg new">NEW</span>';
-  const d = r.prev - r.rank;
-  return d > 0 ? `<span class="chg up">▲${d}</span>` : d < 0 ? `<span class="chg dn">▼${-d}</span>` : '<span class="chg eq">–</span>';
-};
-const row = r => `<li class="row"><div class="rk"><span class="n d">${r.rank == null ? "–" : r.rank}</span>${chg(r)}</div>${disc(r, "")}<div class="tx"><b>${esc(r.title)}</b><span>${esc(r.artist)}${r.kind ? `<i class="tag">${exLabel(r.kind)}</i>` : ""}</span></div><div class="sc"><b>${num(r.score)}점</b><span>조회 +${num(r.views)}</span></div></li>`;
-const crow = e => `<li class="row"><div class="rk"><span class="n d">${e.rank == null ? "–" : e.rank}</span>${chg(e)}</div>${disc(e.best, "")}<div class="tx"><b>${esc(e.name)}</b><span>대표곡 ${esc(e.best.title)}</span></div><div class="sc"><b>${num(e.score)}점</b><span>합계 ${num(e.total)}점</span></div></li>`;
-const foot = (cls = "") => `<div class="foot ${cls}"><span>orgelchart.com</span><span>매주 월요일 발표</span></div>`;
-const listCard = (k, title, rows, maker) => {
+const pilot = ann.pilot ? " (시범)" : "";
+const exShort = k => k === "op" ? "운영자<br>참여" : k === "corp" ? "기업<br>홍보곡" : "";
+const row = r => `<li class="row"><div class="rk">${r.rank == null ? (r.kind ? `<span class="exk ${r.kind}">${exShort(r.kind)}</span>` : '<span class="n d">–</span>') : `<span class="n d">${r.rank}</span>`}${r.isNew ? '<span class="chg new">NEW</span>' : ""}</div>${disc(r, "")}<div class="tx"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span></div><div class="sc"><span>${md(r.released)} 발매</span></div></li>`;
+const foot = () => `<div class="foot"><span>orgelchart.com</span><span>매주 월요일 발표</span></div>`;
+const listCard = (title, sub, rows) => {
   const rh = Math.min(100, Math.floor(930 / Math.max(rows.length, 1)));
-  return `<div class="card list"><div class="head"><div class="k">오르골 차트 · ${esc(c.name)}${pilot}</div><h1 class="d">${title}</h1><div class="sub">${range}</div></div><ol class="rows" style="--rh:${rh}px">${rows.map(maker).join("")}</ol>${foot()}</div>`;
+  return `<div class="card list"><div class="head"><div class="k">오르골 차트 · ${esc(ann.name)}${pilot}</div><h1 class="d">${title}</h1><div class="hsub">${sub}</div></div><ol class="rows" style="--rh:${rh}px">${rows.map(row).join("")}</ol>${foot()}</div>`;
 };
+/* 순위 없는 곡(운영자 참여·기업 홍보곡)은 10위 안 곡 사이에 있을 때만 끼운다 */
+const top10 = list => { const out = []; let last = 0; for (const r of list) { if (r.rank != null) { last = r.rank; if (r.rank <= 10) out.push(r); } else if (last < 10) out.push(r); } return out; };
+const ch = ann.champion;
 let html = "";
-const top = c.all.find(r => r.rank === 1);
 if (s === "cover") {
-  html = `<div class="card red cover"><div class="brand"><span class="d">오르골 차트</span><span>${c.pilot ? '<span class="pill">시범 운영</span>' : ""}</span></div><div class="wk d">${esc(c.name)}</div><div class="rg">${range} · AI 음악 차트</div>${top ? `<div class="hero"><div class="no d">1</div><div class="box">${disc(top, "")}</div><div class="ttl d">${esc(top.title)}</div><div class="art">${esc(top.artist)}</div></div>` : ""}${foot()}</div>`;
-} else if (s === "all-1" || s === "all-2") {
-  const [a, b] = s === "all-1" ? [1, 10] : [11, 20];
-  const rows = c.all.filter(r => r.rank != null ? r.rank >= a && r.rank <= b : false);
-  /* 순위 없는 곡은 앞뒤 순위 곡 사이에 있을 때만 끼운다 */
-  const withEx = [];
-  let last = 0;
-  for (const r of c.all) {
-    if (r.rank != null) { last = r.rank; if (r.rank >= a && r.rank <= b) withEx.push(r); }
-    else if (last >= a - 1 && last < b) withEx.push(r);
-  }
-  html = listCard(s, `종합 차트 ${a}–${Math.min(b, rows.length ? rows[rows.length - 1].rank : b)}위`, withEx, row);
+  const top = ch && c.new.find(r => r.id === ch.id) || ch;
+  html = `<div class="card red cover"><div class="brand"><span class="d">오르골 차트</span><span>${ann.pilot ? '<span class="pill">시범 운영</span>' : ""}</span></div><div class="wk d">${esc(ann.name)}</div><div class="rg">이번 주 신곡 1위 · AI 음악 차트</div>${top ? `<div class="hero"><div class="no d">1</div><div class="box">${disc(top, "")}</div><div class="ttl d">${esc(top.title)}</div><div class="art">${esc(top.artist)}</div></div>` : ""}${foot()}</div>`;
 } else if (s === "new") {
-  const rows = c.new.slice(0, 10);
-  html = listCard(s, "신곡 차트", rows, row);
-} else if (s === "creators") {
-  const rows = c.creators.slice(0, 10);
-  html = listCard(s, "창작자 차트", rows, crow);
+  html = listCard("신곡 차트", `발매 ${Math.round(c.newDays / 7)}주 이내 · 유튜브 누적 조회수 순`, top10(c.new));
+} else if (s === "all") {
+  html = listCard("누적 차트 1–10위", "6월 23일 이후 발매곡 · 유튜브 누적 조회수 순", top10(c.all));
 } else if (s === "submit") {
-  const rule = "투고한 곡은 <b>조회수와 관계없이</b> 싣고, 보내 주신 <b>커버로 소개</b>합니다.";
+  const rule = "투고한 곡은 <b>조회수와 관계없이</b> 받고, 보내 주신 <b>커버로 소개</b>합니다.";
   html = `<div class="card red sub"><h1 class="d">곡을 투고해 주세요</h1><p class="lead">사람이 쓰고 AI가 부른<br>국내 노래를 보내 주세요.</p><ul class="chk"><li>2026년 6월 23일 이후 처음 공개된 곡</li><li>AI로 만들었다고 밝힌 오리지널 곡</li><li>유료 플랜으로 만든 곡</li><li>곡 하나를 담은 유튜브 영상</li></ul><div class="rule">${rule}</div><div class="url">orgelchart.com/submit</div></div>`;
 } else if (s === "outro") {
-  html = `<div class="card red outro"><h1 class="d">전체 순위와 듣기는</h1><div class="url">orgelchart.com</div></div>`;
-} else if (s === "story") {
-  /* 인스타그램 투표 스티커는 선택지가 4개까지라, 창작자마다 대표곡 1곡(최대 12곡)을 4곡씩 나눠 여러 장으로 만든다 */
-  const all = c.creators.filter(e => e.rank != null).slice(0, 12).map(e => e.best);
-  const pages = Math.max(1, Math.ceil(all.length / 4)), pg = Math.min(Math.max(1, +(q.get("p") || 1)), pages);
-  const cands = all.slice((pg - 1) * 4, pg * 4);
-  html = `<div class="card story red st"><div class="k">오르골 차트 · ${esc(c.name)}${pilot}</div><h1 class="d">이번 주<br>가장 좋았던 곡은?</h1><div class="pg">${pg} / ${pages}</div><ol class="cands">${cands.map((r, i) => `<li class="cand"><span class="num d">${(pg - 1) * 4 + i + 1}</span>${disc(r, "")}<div style="min-width:0"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span></div></li>`).join("")}</ol><div class="note">투표 결과는 순위에 들어가지 않습니다</div></div>`;
+  html = `<div class="card red outro"><h1 class="d">전체 순위와 듣기는</h1><div class="url">orgelchart.com</div><p>순위는 매일 오전 10시에 갱신됩니다</p></div>`;
 }
 document.getElementById("root").innerHTML = html;
 await document.fonts.ready;
 await Promise.all([...document.images].map(i => i.decode().catch(() => {})));
 const loaded = fam => [...document.fonts].some(f => f.family.replace(/["']/g, "") === fam && f.status === "loaded");
-const ok = loaded("Black Han Sans") && loaded("Noto Sans KR");
-document.body.dataset.ready = ok ? "1" : "nofont";
-})().catch(e => { document.body.dataset.ready = "error"; document.body.dataset.err = String(e); });
+document.body.dataset.ready = loaded("Black Han Sans") && loaded("Noto Sans KR") ? "1" : "nofont";
+})().catch(e => { document.body.dataset.err = String(e); document.body.dataset.ready = "err"; });
 </script>
 </body>
 </html>
