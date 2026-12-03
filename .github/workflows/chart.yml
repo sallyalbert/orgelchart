@@ -12,6 +12,9 @@ name: 오르골 차트 갱신
 on:
   schedule:
     - cron: "0 1 * * *"   # 01:00 UTC = 오전 10시(한국 시간). 깃허브 사정으로 몇 분~수십 분 늦을 수 있음
+  push:
+    branches: [api-v1]     # 전환 전 시험용: api-v1에 올리면 미리보기로 한 번 돈다. 전환 때 지운다
+    paths: [".github/workflows/chart.yml", "scripts/**", "data/songs.csv", "site/**"]
   workflow_dispatch:
     inputs:
       announce_week:
