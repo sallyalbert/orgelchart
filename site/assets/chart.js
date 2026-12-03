@@ -4,11 +4,13 @@
 (() => {
 const {esc, okUrl, md, num, disc, setCovers, getJSON} = window.Orgel;
 const $ = s => document.querySelector(s);
-const S = {c: null, view: "new", err: false};
+/* 첫 화면에 먼저 보일 차트. 신곡 차트에 곡이 충분히 쌓이면 "new"로 바꾼다 (2026-12-04 결정) */
+const FIRST = "all";
+const S = {c: null, view: FIRST, err: false};
 
 const params = new URLSearchParams(location.search);
 if (["all", "new"].includes(params.get("t"))) S.view = params.get("t");
-const href = view => "/" + (view === "new" ? "" : "?t=" + view);
+const href = view => "/" + (view === FIRST ? "" : "?t=" + view);
 
 const when = iso => {
   const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(String(iso || ""));

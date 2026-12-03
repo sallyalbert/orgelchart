@@ -118,8 +118,8 @@ ol.hallist li{display:flex;flex-wrap:wrap;justify-content:space-between;align-it
 .glance dt{font-weight:700;color:var(--acc);font-size:14px}
 .glance dd{margin:4px 0 0}
 .jump{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 0;padding:0;list-style:none}
-.jump a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--line);border-radius:999px;color:var(--ink);font:700 14px 'Noto Sans KR',sans-serif;text-decoration:none}
-.jump a:hover{border-color:var(--ink)}
+.jump a,.guide .jump a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid transparent;border-radius:999px;background:var(--row);color:var(--acc);font:700 14px 'Noto Sans KR',sans-serif;text-decoration:none}
+.guide .jump a:hover,.guide .jump a:focus-visible{background:var(--red);color:#fff}
 .gs{padding-top:40px;scroll-margin-top:16px}
 .gs h3{font-size:clamp(24px,3vw,30px);line-height:1.15;margin:0 0 14px;text-wrap:balance}
 .gs h4{font-size:17px;margin:22px 0 8px}
