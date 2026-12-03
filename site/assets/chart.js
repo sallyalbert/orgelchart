@@ -17,12 +17,12 @@ const when = iso => {
   return `${+m[2]}월 ${+m[3]}일 ${ap} ${h12}시${+m[5] ? ` ${+m[5]}분` : ""}`;
 };
 const exLabel = k => k === "op" ? "운영자 참여 앨범" : k === "corp" ? "기업 홍보곡" : "";
-const exTag = k => k ? `<span class="tag op">${exLabel(k)}</span>` : "";
+const exShort = k => k === "op" ? "운영자<br>참여" : k === "corp" ? "기업<br>홍보곡" : "";
 const newTag = r => r.isNew ? '<span class="chg new" title="최근 7일 안에 차트에 실린 곡">NEW</span>' : "";
 const listen = s => { const u = okUrl(s.url); return u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(s.title)} 유튜브에서 듣기">듣기</a>` : ""; };
 const views = r => `<b>${num(r.views)}회</b><small>${md(r.released)} 발매</small>`;
-const rkCell = r => `<div class="rk"><span class="n" ${r.rank == null ? `aria-label="${esc(exLabel(r.kind))}, 순위 없음"` : `aria-label="${r.rank}위"`}>${r.rank == null ? "–" : r.rank}</span>${newTag(r)}</div>`;
-const songRow = r => `<li class="r">${rkCell(r)}${disc(r, "mini")}<div class="info"><b class="t">${esc(r.title)}</b><span class="a">${esc(r.artist)}</span>${r.kind ? `<span>${exTag(r.kind)}</span>` : ""}</div><div class="end"><span class="sc" aria-label="유튜브 조회수 ${num(r.views)}회">${views(r)}</span>${listen(r)}</div></li>`;
+const rkCell = r => `<div class="rk">${r.rank == null ? (r.kind ? `<span class="exk" aria-label="${esc(exLabel(r.kind))}, 순위 없음">${exShort(r.kind)}</span>` : '<span class="n" aria-label="순위 없음">–</span>') : `<span class="n" aria-label="${r.rank}위">${r.rank}</span>`}${newTag(r)}</div>`;
+const songRow = r => `<li class="r">${rkCell(r)}${disc(r, "mini")}<div class="info"><b class="t">${esc(r.title)}</b><span class="a">${esc(r.artist)}</span></div><div class="end"><span class="sc" aria-label="유튜브 조회수 ${num(r.views)}회">${views(r)}</span>${listen(r)}</div></li>`;
 
 function renderChart() {
   const c = S.c;
@@ -41,12 +41,10 @@ function renderChart() {
   }
   const weeks = Math.round(c.newDays / 7);
   $("#how").innerHTML = S.view === "new"
-    ? `발매 ${weeks}주 안의 곡을 유튜브 누적 조회수 순으로 놓았습니다. 창작자마다 1곡만 오릅니다. 매주 월요일 오전 10시 기준 1위가 그 주의 신곡 1위입니다. 자세한 규칙은 <a href="/about/#g-kinds">차트 안내</a>에 있습니다.`
-    : `2026년 6월 23일 이후 나온 곡을 유튜브 누적 조회수 순으로 놓았습니다. 한 창작자의 곡은 3곡까지 오릅니다. 운영자 참여 앨범과 기업 홍보곡은 순위를 매기지 않습니다(–). 자세한 규칙은 <a href="/about/">차트 안내</a>에 있습니다.`;
-  const notes = [];
-  if (c.pilot) notes.push(`2026년 12월까지는 시범 운영 기간입니다. 정식 운영은 2027년 1월 4일부터이고, 첫 신곡 1위는 1월 11일(월) 오전 10시 기준으로 정합니다.`);
-  else if (c.week) notes.push(`이번 주(${esc(c.week.name)}) 신곡 1위는 ${md(c.week.announce)}(월) 오전 10시 기준 신곡 차트 1위로 정합니다.`);
-  notes.push("순위는 매일 오전 10시에 새로 매깁니다.");
+    ? `발매 ${weeks}주 안의 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 1곡씩 오릅니다. <a href="/about/">차트 안내</a>`
+    : `2026년 6월 23일 이후 나온 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 3곡까지 오릅니다. <a href="/about/">차트 안내</a>`;
+  const notes = ["순위는 매일 오전 10시에 새로 매기고, 매주 월요일 오전 10시 기준 신곡 차트 1위가 그 주의 신곡 1위입니다."];
+  if (c.pilot) notes.push("2026년 12월까지는 시범 운영 기간입니다.");
   $("#note").innerHTML = notes.join(" ");
 }
 
