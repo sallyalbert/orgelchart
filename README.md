@@ -22,6 +22,8 @@
 | `scripts/build_charts.py` | 차트 만들기 → `site/data/chart.json`. 월요일 오전 10시 뒤면 그 전주 신곡 1위 발표 |
 | `scripts/make_cards.py` | 월요일 발표 때 카드 만들기(플레이라이트·크로미움 필요) |
 | `scripts/add_cover.py` | 커버 넣기·빼기 |
+| `scripts/send_report.py` | 월요일 발표 때 운영자에게 카드 5장·캡션·요약(조회수 숫자 뺌)을 메일로 보냄(Resend). `--dry-run`으로 내용만 보기 |
+| `netlify/functions/submission-created.mjs` | 투고를 받으면 투고자에게 접수 확인 메일을 자동으로 보냄(Resend). 사이트와 함께 배포됨 |
 | `scripts/migrate_songs.py` | 예전 데이터베이스 내보내기를 `data/songs.csv`로 옮길 때 썼던 도구(2026-12-04 전환에 한 번 씀) |
 | `.github/workflows/chart.yml` | 매일 오전 10시 갱신과 정식 배포. main에 곡 목록·사이트를 합쳐도 한 번 돈다. 맨 위 `DEPLOY_MODE`를 preview로 바꾸면 미리보기에만 올린다 |
 
@@ -32,6 +34,13 @@
 - 카드·역대 1위·투고곡 기록에는 숫자를 넣지 않는다
 - 꼬리말에 YouTube 서비스 약관 링크와 동의 문구, 개인정보처리방침 링크(III.A), 차트 안내에 조회수 출처(III.F.2)
 - API 키는 깃허브 Secrets에만 둔다. 이 저장소는 공개 저장소이므로 키를 파일에 절대 적지 않는다(III.D.1)
+
+## 메일 (Resend, 2026-12-04)
+
+- 보내는 주소 hello@orgelchart.com. Resend에는 orgelchart.com의 보내기만 연결했다(가비아 DNS: `resend._domainkey` TXT, `rsend`·`send` CNAME). 받는 메일은 그대로 Zoho
+- 키 `RESEND_API_KEY`(보내기 전용)는 네티파이 환경 변수(접수 확인 메일)와 깃허브 Secrets(월요일 메일) 두 곳에만 둔다
+- 자동으로 가는 메일은 둘뿐이다: 투고 접수 확인(투고자에게), 월요일 발표 자료(운영자에게). 수록·확인 요청·받지 못함·순위 소식은 운영자가 이메일_안내문대로 직접 보낸다
+- Resend 무료 한도: 하루 100통, 한 달 3,000통
 
 ## 곡 넣기·고치기
 

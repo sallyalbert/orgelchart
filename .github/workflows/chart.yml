@@ -4,7 +4,11 @@
 # 조회수는 저장소에 커밋하지 않는다(YouTube API 정책: 다른 채널의 통계를 30일 넘게 저장하지 않음).
 # 월요일 오전 10시가 지나면 그 전주의 신곡 1위를 발표한다: 카드와 역대 신곡 1위 기록(숫자 없음)만 커밋한다.
 #
+# 월요일 발표가 있으면 운영자에게 카드 5장과 캡션·요약을 메일로 보낸다(Resend).
+#
 # 필요한 깃허브 Secrets: YOUTUBE_API_KEY, NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID
+# 있으면 쓰는 Secret: RESEND_API_KEY(월요일 메일). 받는 주소를 바꾸려면 저장소 Variables에 REPORT_TO
+# 투고 접수 확인 메일은 네티파이 함수(netlify/functions/submission-created.mjs)가 보낸다. 같이 배포된다.
 # 예약 실행(schedule)은 기본 브랜치(main)에 있는 이 파일로만 돈다.
 
 name: 오르골 차트 갱신
@@ -14,7 +18,7 @@ on:
     - cron: "0 1 * * *"   # 01:00 UTC = 오전 10시(한국 시간). 깃허브 사정으로 몇 분~수십 분 늦을 수 있음
   push:
     branches: [main]       # 곡 목록·사이트·스크립트를 고쳐 main에 합치면 바로 한 번 돈다(정식 배포 15크레딧)
-    paths: [".github/workflows/chart.yml", "scripts/**", "data/songs.csv", "site/**"]
+    paths: [".github/workflows/chart.yml", "scripts/**", "data/songs.csv", "site/**", "netlify/**", "netlify.toml"]
   workflow_dispatch:
     inputs:
       announce_week:
@@ -98,10 +102,18 @@ jobs:
         run: |
           msg="차트 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') ($CHART_REF)"
           if [ "$DEPLOY_MODE" = "production" ]; then
-            npx -y "$NETLIFY_CLI" deploy --no-build --dir site --prod --message "$msg"
+            npx -y "$NETLIFY_CLI" deploy --no-build --dir site --functions netlify/functions --prod --message "$msg"
           else
-            npx -y "$NETLIFY_CLI" deploy --no-build --dir site --alias preview --message "$msg"
+            npx -y "$NETLIFY_CLI" deploy --no-build --dir site --functions netlify/functions --alias preview --message "$msg"
           fi
+
+      - name: 월요일 메일 보내기 (정식 배포 때만)
+        if: env.DEPLOY_MODE == 'production' && hashFiles('build/announce.json') != ''
+        continue-on-error: true
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_TO: ${{ vars.REPORT_TO }}
+        run: python3 scripts/send_report.py
 
       - name: 월요일 기록 커밋 (정식 배포 때만)
         if: env.DEPLOY_MODE == 'production' && hashFiles('build/announce.json') != ''

@@ -6,6 +6,11 @@
   publish = "site"
   ignore = "exit 0"
 
+# 투고 접수 확인 메일 함수(submission-created). 배포할 때 site와 함께 올라간다.
+# 환경 변수 RESEND_API_KEY는 네티파이 Project configuration → Environment variables에 둔다(저장소에 두지 않음).
+[functions]
+  directory = "netlify/functions"
+
 # 배지 페이지는 검색에 나오지 않게
 [[headers]]
   for = "/badge/*"
