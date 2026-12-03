@@ -145,22 +145,20 @@ def compose(group: list[dict], cover: bool = False) -> dict:
         cheer = " ".join(_also(n, True) for n in rest) + " 축하드립니다!" if rest else ""
         bullets = ["순위는 매일 오전 10시에 바뀝니다. 처음 누적 차트 10위 안에 진입하거나 누적·신곡 차트 1위에 오르면 이메일로 알려 드리겠습니다."]
         if badge:
-            bullets.append("신곡 1위 배지가 필요하시면 이 메일에 답장만 주세요. 배지 이미지를 보내 드리겠습니다.")
+            bullets.append("이 메일에 답장을 주시면 1위 배지 이미지를 보내 드리겠습니다.")
         if cover:
             bullets.append("보내 주신 커버는 차트와 인스타그램 카드에서 오르골 그림 대신 쓰겠습니다.")
         bullets.append(f'차트 안내: <a href="{SITE}/about/">orgelchart.com/about</a>')
-        ask = ("부탁 하나 드려도 될까요. 괜찮으시다면 영상 설명란에 아래 한 줄을 넣어 주세요. "
-               "듣는 분들이 다른 창작자의 곡도 찾아 들을 수 있게 하려는 것입니다. 넣지 않으셔도 차트와 순위에는 아무 차이가 없습니다.")
+        ask = "괜찮으시다면 영상 설명란에 아래 한 줄 부탁드립니다. 넣지 않으셔도 차트 순위에 영향을 미치지 않습니다."
         line = "오르골 차트 수록곡 · https://orgelchart.com"
-        out = "차트에서 빼고 싶으시거나 이런 메일을 그만 받고 싶으시면 이 메일에 답장만 주세요."
         body_html = _wrap([_p(html.escape(hi)), _p(lead), *([_p(cheer)] if cheer else []), _box("진입한 곡", rows),
                            _ul(bullets), _p(ask),
                            f'<p style="margin:0 0 14px;padding:8px 12px;background:#f5f4f0;border-radius:6px;font-size:14px">{line}</p>',
-                           _p(out), _p(AUTO, small=True), _sign()])
+                           _p(AUTO, small=True), _sign()])
         plain = [b.replace(f'<a href="{SITE}/about/">orgelchart.com/about</a>', f"{SITE}/about/") for b in bullets]
         text = "\n".join([hi, "", lead, *([cheer] if cheer else []), "", "진입한 곡",
                           *[f"- {a}: {link or b}" for a, b, link in rows], "", *["- " + b for b in plain],
-                          "", ask, "", "  " + line, "", out, "", AUTO, "", "오르골 차트", f"{SITE}/"])
+                          "", ask, "", "  " + line, "", AUTO, "", "오르골 차트", f"{SITE}/"])
         return {"subject": subject, "text": text, "html": body_html}
 
     head, lead_rank = _lead_rank(top)
@@ -171,7 +169,7 @@ def compose(group: list[dict], cover: bool = False) -> dict:
     rows.append(("차트 보기", "orgelchart.com", f"{SITE}/"))
     extra = []
     if badge:
-        extra.append("1위 배지가 필요하시면 이 메일에 답장만 주세요. 배지 이미지를 보내 드리겠습니다.")
+        extra.append("이 메일에 답장을 주시면 1위 배지 이미지를 보내 드리겠습니다.")
     extra.append("앞으로도 좋은 노래 기대하겠습니다.")
     body_html = _wrap([_p(html.escape(hi)), _p(html.escape(lead)), _box("순위 소식", rows), *[_p(e) for e in extra],
                        _p(AUTO, small=True), _sign()])
