@@ -83,8 +83,14 @@ def _ul(items: list[str]) -> str:
     return '<ul style="margin:0 0 14px;padding-left:20px">' + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
 
 
-def _sign() -> str:
-    return f'<p style="margin:0">오르골 차트<br><a href="{SITE}/">orgelchart.com</a></p>'
+def _sign(closing: str) -> str:
+    """마지막 인사와 '오르골 차트 드림'. 자동 메일 안내(AUTO)는 그 아래 맨 끝에 작게."""
+    return (_p(closing) + f'<p style="margin:0 0 18px">오르골 차트 드림<br><a href="{SITE}/">orgelchart.com</a></p>'
+            + f'<p style="margin:0;color:#555;font-size:13px">{AUTO}</p>')
+
+
+def _sign_text(closing: str) -> list[str]:
+    return [closing, "", "오르골 차트 드림", f"{SITE}/", "", AUTO]
 
 
 AUTO = "이 메일은 차트 갱신 때 자동으로 보내 드리는 메일입니다. 답장은 운영자가 직접 읽습니다."
@@ -154,11 +160,11 @@ def compose(group: list[dict], cover: bool = False) -> dict:
         body_html = _wrap([_p(html.escape(hi)), _p(lead), *([_p(cheer)] if cheer else []), _box("진입한 곡", rows),
                            _ul(bullets), _p(ask),
                            f'<p style="margin:0 0 14px;padding:8px 12px;background:#f5f4f0;border-radius:6px;font-size:14px">{line}</p>',
-                           _p(AUTO, small=True), _sign()])
+                           _sign("감사합니다.")])
         plain = [b.replace(f'<a href="{SITE}/about/">orgelchart.com/about</a>', f"{SITE}/about/") for b in bullets]
         text = "\n".join([hi, "", lead, *([cheer] if cheer else []), "", "진입한 곡",
                           *[f"- {a}: {link or b}" for a, b, link in rows], "", *["- " + b for b in plain],
-                          "", ask, "", "  " + line, "", AUTO, "", "오르골 차트", f"{SITE}/"])
+                          "", ask, "", "  " + line, "", *_sign_text("감사합니다.")])
         return {"subject": subject, "text": text, "html": body_html}
 
     head, lead_rank = _lead_rank(top)
@@ -170,11 +176,11 @@ def compose(group: list[dict], cover: bool = False) -> dict:
     extra = []
     if badge:
         extra.append("이 메일에 답장을 주시면 1위 배지 이미지를 보내 드리겠습니다.")
-    extra.append("앞으로도 좋은 노래 기대하겠습니다.")
+    bye = "앞으로도 좋은 노래 기대하겠습니다. 감사합니다."
     body_html = _wrap([_p(html.escape(hi)), _p(html.escape(lead)), _box("순위 소식", rows), *[_p(e) for e in extra],
-                       _p(AUTO, small=True), _sign()])
+                       _sign(bye)])
     text = "\n".join([hi, "", lead, "", "순위 소식", *[f"- {a}: {link or b}" for a, b, link in rows], "",
-                      *extra, "", AUTO, "", "오르골 차트", f"{SITE}/"])
+                      *extra, *([""] if extra else []), *_sign_text(bye)])
     return {"subject": subject, "text": text, "html": body_html}
 
 
