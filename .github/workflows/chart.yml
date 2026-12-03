@@ -1,0 +1,115 @@
+# 오르골 차트 매일 갱신 (2026-12 API 전환)
+#
+# 매일 오전 10시(한국 시간)에 YouTube API로 누적 조회수를 받아 차트를 만들고 네티파이에 올린다.
+# 조회수는 저장소에 커밋하지 않는다(YouTube API 정책: 다른 채널의 통계를 30일 넘게 저장하지 않음).
+# 월요일 오전 10시가 지나면 그 전주의 신곡 1위를 발표한다: 카드와 역대 신곡 1위 기록(숫자 없음)만 커밋한다.
+#
+# 필요한 깃허브 Secrets: YOUTUBE_API_KEY, NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID
+# 예약 실행(schedule)은 기본 브랜치(main)에 있는 이 파일로만 돈다.
+
+name: 오르골 차트 갱신
+
+on:
+  schedule:
+    - cron: "0 1 * * *"   # 01:00 UTC = 오전 10시(한국 시간). 깃허브 사정으로 몇 분~수십 분 늦을 수 있음
+  push:
+    branches: [api-v1]     # 전환 전 시험용: api-v1에 올리면 미리보기로 한 번 돈다. 전환 때 지운다
+    paths: [".github/workflows/chart.yml", "scripts/**", "data/songs.csv", "site/**"]
+  workflow_dispatch:
+    inputs:
+      announce_week:
+        description: "월요일 발표를 다시 할 주(그 주 월요일, 예: 2027-01-04). 월요일 실행이 실패했을 때만. 보통은 비워 둠"
+        required: false
+        default: ""
+
+env:
+  # preview: 미리보기 주소(preview--<사이트 이름>.netlify.app)에만 올리고 아무것도 커밋하지 않는다 (12월 나란히 운영)
+  # production: orgelchart.com에 올리고 월요일 기록을 main에 커밋한다 (2026-12-28 전환 때 바꿈)
+  DEPLOY_MODE: preview
+  CHART_REF: api-v1          # 차트를 만들 브랜치. 전환 뒤에는 main
+  NETLIFY_CLI: netlify-cli@27
+
+permissions:
+  contents: write
+
+concurrency:
+  group: orgelchart
+  cancel-in-progress: false
+
+jobs:
+  chart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: 비밀값 확인
+        env:
+          K: ${{ secrets.YOUTUBE_API_KEY }}
+          T: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          S: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          miss=""
+          [ -n "$K" ] || miss="$miss YOUTUBE_API_KEY"
+          [ -n "$T" ] || miss="$miss NETLIFY_AUTH_TOKEN"
+          [ -n "$S" ] || miss="$miss NETLIFY_SITE_ID"
+          if [ -n "$miss" ]; then
+            echo "::error::깃허브 저장소 Settings → Secrets and variables → Actions에 이 값이 없습니다:$miss"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CHART_REF }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 조회수 받기 (YouTube API)
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 scripts/fetch_views.py
+
+      - name: 차트 만들기
+        env:
+          AW: ${{ inputs.announce_week }}
+        run: |
+          if [ -n "$AW" ]; then python3 scripts/build_charts.py --announce-week "$AW"
+          else python3 scripts/build_charts.py; fi
+
+      - name: 월요일 카드 만들기
+        if: hashFiles('build/announce.json') != ''
+        run: |
+          pip install --quiet "playwright>=1.40"
+          python3 -m playwright install --with-deps chromium > /dev/null
+          if ! python3 scripts/make_cards.py; then
+            echo "::warning::인스타그램 카드를 만들지 못했습니다. 차트 갱신은 계속합니다."
+            git checkout -- site/cards
+            git clean -fdq site/cards
+          fi
+
+      - name: 요약
+        if: always()
+        run: if [ -f build/summary.md ]; then cat build/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: 네티파이에 올리기
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: |
+          msg="차트 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') ($CHART_REF)"
+          if [ "$DEPLOY_MODE" = "production" ]; then
+            npx -y "$NETLIFY_CLI" deploy --no-build --dir site --prod --message "$msg"
+          else
+            npx -y "$NETLIFY_CLI" deploy --no-build --dir site --alias preview --message "$msg"
+          fi
+
+      - name: 월요일 기록 커밋 (정식 배포 때만)
+        if: env.DEPLOY_MODE == 'production' && hashFiles('build/announce.json') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/champions.csv data/milestones.csv site/cards
+          if git diff --cached --quiet; then exit 0; fi
+          name=$(python3 -c "import json;print(json.load(open('build/announce.json'))['name'])")
+          git commit -m "월요일 발표: ${name} [skip netlify]"
+          git push origin "HEAD:${CHART_REF}" || { git pull --rebase origin "${CHART_REF}" && git push origin "HEAD:${CHART_REF}"; }
