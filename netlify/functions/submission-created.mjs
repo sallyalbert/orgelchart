@@ -69,11 +69,13 @@ export function compose(data) {
     "",
     "수정할 내용이 있으면 이 메일에 답장하시기 바랍니다.",
     "",
+    "감사합니다.",
+    "",
+    "오르골 차트 드림",
+    `${SITE}/`,
+    "",
     "이 메일은 투고가 접수되면 자동으로 보내 드리는 메일입니다.",
     "투고하신 적이 없다면 이 메일은 지우셔도 됩니다.",
-    "",
-    "오르골 차트",
-    `${SITE}/`,
   ].join("\n");
 
   const p = (s) => `<p style="margin:0 0 14px">${s}</p>`;
@@ -97,8 +99,9 @@ ${rows
 </td></tr>
 </table>
 ${p("수정할 내용이 있으면 이 메일에 답장하시기 바랍니다.")}
-<p style="margin:0 0 14px;color:#555;font-size:13px">이 메일은 투고가 접수되면 자동으로 보내 드리는 메일입니다. 투고하신 적이 없다면 이 메일은 지우셔도 됩니다.</p>
-<p style="margin:0">오르골 차트<br><a href="${SITE}/">orgelchart.com</a></p>
+${p("감사합니다.")}
+<p style="margin:0 0 18px">오르골 차트 드림<br><a href="${SITE}/">orgelchart.com</a></p>
+<p style="margin:0;color:#555;font-size:13px">이 메일은 투고가 접수되면 자동으로 보내 드리는 메일입니다. 투고하신 적이 없다면 이 메일은 지우셔도 됩니다.</p>
 </div>`;
 
   return { subject, text, html };

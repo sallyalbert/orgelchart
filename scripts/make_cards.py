@@ -6,6 +6,7 @@
 30일 넘게 남길 수 없는데, 카드는 저장소와 인스타그램에 오래 남기 때문이다.
 
 결과: site/cards/<주>/01-cover.png … 05-outro.png, caption.txt, meta.json. 최근 8주만 남긴다.
+정식 운영 주(신곡 1위를 기록한 주)면 1위 배지도 build/badge-<주>.png로 만든다(투고곡이면 notify.py가 축하 메일에 붙임).
 orgelchart.com/cards/ (메뉴에 없음, 검색 제외)에서 휴대폰으로 내려받는다.
 
 필요한 것: playwright(파이썬)와 크로미움, 인터넷(구글 웹 글꼴).
@@ -53,8 +54,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def serve():
-    h = functools.partial(Quiet, directory=str(ROOT))
+def serve(root: Path = ROOT):
+    h = functools.partial(Quiet, directory=str(root))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), h)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
@@ -86,6 +87,35 @@ def render(dest: Path) -> list[Path]:
     finally:
         srv.shutdown()
     return files
+
+
+def render_badge(week: str) -> Path | None:
+    """사이트의 배지 페이지(/badge/?w=주)가 그린 PNG를 그대로 받아 build/badge-<주>.png로. 실패해도 카드는 계속."""
+    import base64
+    from playwright.sync_api import sync_playwright
+    srv = serve(ROOT / "site")
+    dest = ROOT / "build" / f"badge-{week}.png"
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            pg = b.new_page()
+            pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/badge/?w={week}", wait_until="networkidle")
+            pg.wait_for_selector("#out img", timeout=30000)
+            data = pg.evaluate("""async () => {
+                const r = await fetch(document.querySelector('#out img').src);
+                const buf = new Uint8Array(await r.arrayBuffer());
+                let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+                return btoa(s);
+            }""")
+            b.close()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(base64.b64decode(data))
+        return dest
+    except Exception as e:  # noqa: BLE001
+        print(f"::warning::1위 배지를 만들지 못했습니다({type(e).__name__}). 축하 메일에는 '답장 주시면 보내 드림'으로 나갑니다.")
+        return None
+    finally:
+        srv.shutdown()
 
 
 def update_index(keep: int) -> dict:
@@ -120,6 +150,10 @@ def main(argv=None) -> int:
     (dest / "meta.json").write_text(json.dumps({"name": ann["name"], "pilot": ann.get("pilot", False)},
                                                ensure_ascii=False) + "\n", encoding="utf-8")
     update_index(a.keep)
+    if ann.get("recorded"):
+        badge = render_badge(ann["week"])
+        if badge:
+            print("1위 배지:", badge.relative_to(ROOT))
     print(f"{ann['week']} ({ann['name']}) 카드 {len(files)}장:")
     for f in files + [dest / "caption.txt"]:
         print("  ", f.relative_to(ROOT))
