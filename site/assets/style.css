@@ -104,6 +104,7 @@ ol.hallist li{display:flex;flex-wrap:wrap;justify-content:space-between;align-it
 .foot .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px}
 .foot p{margin:0}
 .foot a{color:var(--ink);font-weight:700;text-underline-offset:3px}
+.foot .legal{flex-basis:100%;font-size:13px;line-height:1.6}
 
 /* 안내 */
 .guide{max-width:880px}

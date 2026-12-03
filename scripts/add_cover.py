@@ -24,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIR = ROOT / "site" / "covers"
 INDEX = ROOT / "site" / "data" / "covers.json"
-SONGS = ROOT / "db" / "songs.jsonl"
+SONGS = ROOT / "data" / "songs.csv"
 SIZE = 600
 YT = re.compile(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/)|youtu\.be/)([\w-]{11})")
 ID = re.compile(r"^[\w-]{1,80}$")
@@ -40,13 +40,15 @@ def song_id(x: str) -> str:
 
 
 def known() -> dict[str, str]:
+    import csv
     out = {}
     if SONGS.exists():
-        for line in SONGS.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                o = json.loads(line)
-                d = o.get("data", o)
-                out[o["id"]] = f"{d.get('title', '')} · {d.get('artist', '')}"
+        with open(SONGS, encoding="utf-8-sig", newline="") as f:
+            for r in csv.DictReader(f):
+                m = YT.search(r.get("url") or "")
+                sid = r.get("id") or (f"yt_{m.group(1)}" if m else "")
+                if sid:
+                    out[sid] = f"{r.get('title', '')} · {r.get('artist', '')}"
     return out
 
 
@@ -112,7 +114,7 @@ def main(argv=None) -> int:
         ap.error("곡과 이미지 파일을 함께 주세요")
     sid = song_id(a.song)
     if sid not in names:
-        print(f"알림: {sid}는 db/songs.jsonl에 아직 없습니다(이번 주에 실은 곡이면 다음 주간 집계 뒤에 차트에 나옵니다).")
+        print(f"알림: {sid}는 data/songs.csv에 아직 없습니다(곡을 먼저 실어야 차트에 커버가 보입니다).")
     else:
         print(f"곡: {names[sid]}")
     add(sid, a.image)

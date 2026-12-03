@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>오르골 차트</title>
-<meta name="description" content="사람이 쓰고 AI가 부른 국내 노래를 매주 모아 순위를 매기는 주간 차트. 매주 월요일 오전에 지난주 차트를 발표하고 창작자의 유튜브 영상으로 연결합니다.">
+<meta name="description" content="사람이 쓰고 AI가 부른 국내 노래를 유튜브 누적 조회수 순으로 보여 주는 AI 음악 차트. 매일 오전 10시에 순위를 새로 매기고, 매주 월요일 신곡 1위를 발표합니다.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="오르골 차트">
 <meta property="og:title" content="오르골 차트">
-<meta property="og:description" content="국내 AI 음악 창작자를 소개하는 주간 차트. 매주 월요일 오전 발표.">
+<meta property="og:description" content="국내 AI 음악 차트. 신곡 차트와 누적 차트, 매일 오전 10시 갱신.">
 <meta property="og:url" content="https://orgelchart.com/">
 <meta property="og:image" content="https://orgelchart.com/og.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -27,9 +27,9 @@
 <a class="logo" href="/"><h1>오르골 차트</h1><p class="sub">AI Music Chart · AI 음악 차트</p></a>
 <nav aria-label="사이트 메뉴"><ul class="nav"><li><a href="/" aria-current="page">차트</a></li><li><a href="/about/">차트 안내</a></li><li><a href="/submit/">곡 투고</a></li></ul></nav>
 </div>
-<div class="wkbar"><p class="wk" id="wk">차트를 불러오는 중입니다</p><nav class="weeknav" id="weeknav" aria-label="지난 차트" hidden></nav></div>
+<div class="wkbar"><p class="wk" id="wk">차트를 불러오는 중입니다</p></div>
 <div class="ctl" id="ctl" hidden>
-<div class="tabs" role="tablist" aria-label="차트 종류"><button class="tab" role="tab" data-v="all" aria-selected="true" aria-controls="list">종합 차트</button><button class="tab" role="tab" data-v="new" aria-selected="false" aria-controls="list">신곡 차트</button><button class="tab" role="tab" data-v="creators" aria-selected="false" aria-controls="list">창작자</button></div>
+<div class="tabs" role="tablist" aria-label="차트 종류"><button class="tab" role="tab" data-v="new" aria-selected="true" aria-controls="list">신곡 차트</button><button class="tab" role="tab" data-v="all" aria-selected="false" aria-controls="list">누적 차트</button></div>
 </div>
 <div id="hero" aria-live="polite"></div>
 </div></header>
@@ -44,6 +44,7 @@
 <footer class="foot band"><div class="wrap">
 <p>오르골 차트 · AI Music Chart · AI 음악 차트</p>
 <p><span data-contact="문의 "></span> <span data-instagram=" · "></span></p>
+<p class="legal">조회수는 YouTube API 서비스로 받은 YouTube 누적 조회수이고, 순위는 오르골 차트가 매깁니다(YouTube가 매긴 순위가 아닙니다). 이 사이트를 이용하면 <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube 서비스 약관</a>에 동의하는 것으로 봅니다. <a href="/privacy/">개인정보처리방침</a></p>
 </div></footer>
 <script src="/assets/orgel.js"></script>
 <script src="/assets/chart.js"></script>

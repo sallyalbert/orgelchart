@@ -1,7 +1,10 @@
 # 오르골 차트 (orgelchart.com) 네티파이 설정
-# 빌드 단계 없이 site 폴더를 그대로 올린다.
+# 2026-12 API 전환부터 배포는 깃허브 Actions(.github/workflows/chart.yml)가 한다.
+# 차트 데이터(site/data/chart.json)는 저장소에 없고 Actions가 매일 만들어 올리므로,
+# 네티파이가 저장소에서 직접 빌드하면 차트가 빈 사이트가 나간다. 그래서 저장소에서 오는 빌드는 모두 건너뛴다.
 [build]
   publish = "site"
+  ignore = "exit 0"
 
 # 배지 페이지는 검색에 나오지 않게
 [[headers]]
