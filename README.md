@@ -3,7 +3,7 @@
 오르골 차트 [orgelchart.com](https://orgelchart.com) — AI Music Chart · AI 음악 차트. 사람이 쓰고 AI가 부른 국내 노래를
 유튜브 누적 조회수 순으로 보여 준다. 로그인 없는 정적 사이트.
 
-2026-12 API 전환: 조회수는 YouTube Data API로 받고, 깃허브 Actions가 매일 오전 10시(한국 시간)에 차트를 만들어
+2026-12-04 API 전환: 조회수는 YouTube Data API로 받고, 깃허브 Actions가 매일 오전 10시(한국 시간)에 차트를 만들어
 네티파이에 올린다. 설계와 결정 기록은 운영자 폴더의 `API전환_설계.md`.
 
 ## 폴더
@@ -22,9 +22,8 @@
 | `scripts/build_charts.py` | 차트 만들기 → `site/data/chart.json`. 월요일 오전 10시 뒤면 그 전주 신곡 1위 발표 |
 | `scripts/make_cards.py` | 월요일 발표 때 카드 만들기(플레이라이트·크로미움 필요) |
 | `scripts/add_cover.py` | 커버 넣기·빼기 |
-| `scripts/migrate_songs.py` | 예전 데이터베이스 내보내기(`db/songs.jsonl`)를 `data/songs.csv`로 옮기기. 전환 때만 |
-| `.github/workflows/chart.yml` | 매일 갱신. `DEPLOY_MODE`(preview/production)와 `CHART_REF`(브랜치)를 맨 위에서 바꾼다 |
-| `db/` | 예전 주간 집계 데이터. 전환하는 날 마지막으로 옮긴 뒤 지운다 |
+| `scripts/migrate_songs.py` | 예전 데이터베이스 내보내기를 `data/songs.csv`로 옮길 때 썼던 도구(2026-12-04 전환에 한 번 씀) |
+| `.github/workflows/chart.yml` | 매일 오전 10시 갱신과 정식 배포. main에 곡 목록·사이트를 합쳐도 한 번 돈다. 맨 위 `DEPLOY_MODE`를 preview로 바꾸면 미리보기에만 올린다 |
 
 ## YouTube API 정책에 맞추려고 지키는 것
 

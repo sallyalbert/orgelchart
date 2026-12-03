@@ -13,7 +13,7 @@ on:
   schedule:
     - cron: "0 1 * * *"   # 01:00 UTC = 오전 10시(한국 시간). 깃허브 사정으로 몇 분~수십 분 늦을 수 있음
   push:
-    branches: [api-v1]     # 전환 전 시험용: api-v1에 올리면 미리보기로 한 번 돈다. 전환 때 지운다
+    branches: [main]       # 곡 목록·사이트·스크립트를 고쳐 main에 합치면 바로 한 번 돈다(정식 배포 15크레딧)
     paths: [".github/workflows/chart.yml", "scripts/**", "data/songs.csv", "site/**"]
   workflow_dispatch:
     inputs:
@@ -23,10 +23,10 @@ on:
         default: ""
 
 env:
-  # preview: 미리보기 주소(preview--<사이트 이름>.netlify.app)에만 올리고 아무것도 커밋하지 않는다 (12월 나란히 운영)
-  # production: orgelchart.com에 올리고 월요일 기록을 main에 커밋한다 (2026-12-28 전환 때 바꿈)
-  DEPLOY_MODE: preview
-  CHART_REF: api-v1          # 차트를 만들 브랜치. 전환 뒤에는 main
+  # production: orgelchart.com에 올리고 월요일 기록을 main에 커밋한다 (2026-12-04 전환)
+  # preview: 미리보기 주소(preview--<사이트 이름>.netlify.app, 네티파이 로그인 필요)에만 올리고 아무것도 커밋하지 않는다
+  DEPLOY_MODE: production
+  CHART_REF: main            # 차트를 만들 브랜치
   NETLIFY_CLI: netlify-cli@27
 
 permissions:
