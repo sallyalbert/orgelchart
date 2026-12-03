@@ -81,9 +81,6 @@ form.addEventListener("submit", async e => {
   if (!d) errs.push([date, "발매일을 골라 주세요."]);
   else if (d < CUTOFF) errs.push([date, "2026년 6월 23일 이후 처음 공개된 곡만 받습니다."]);
   else if (d > today()) errs.push([date, "발매일이 오늘보다 뒤입니다. 공개된 뒤에 투고해 주세요."]);
-  const ver = v("#f-ver");
-  if (!ver) errs.push([$("#f-ver"), "수노 버전을 골라 주세요. 모르면 ‘모름’을 고르세요."]);
-  else if (ver === "v6-mini") errs.push([$("#f-ver"), "v6-mini는 수노 무료 플랜 모델이라 상업적으로 쓸 수 없어, 이 곡은 받지 않습니다."]);
   if (v("#f-suno") && !HTTP.test(v("#f-suno"))) errs.push([$("#f-suno"), "수노 곡 링크는 https:// 로 시작해야 합니다."]);
   if (!v("#f-mail")) errs.push([$("#f-mail"), "연락받을 이메일을 적어 주세요."]);
   else if (!MAIL.test(v("#f-mail"))) errs.push([$("#f-mail"), "이메일 주소 형식을 확인해 주세요."]);

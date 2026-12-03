@@ -38,12 +38,10 @@ OUT = ROOT / "site" / "data"
 CHARTS = OUT / "charts"
 
 CUTOFF = "2026-06-23"      # 이 날 이후 발매곡만
-BADGE_FROM = "2027-01-04"  # 정식 운영·1위 배지·투고 여부별 곡 수가 시작되는 주
+BADGE_FROM = "2027-01-04"  # 정식 운영과 1위(배지는 요청하면 보냄)가 시작되는 주
 NEW1_FROM = "2026-11-30"   # 신곡 차트 창작자당 1곡이 시작되는 주
-CAP = 3                    # 종합 차트 곡 수(시범 운영 모든 창작자, 정식 운영 투고한 창작자)
-BASE_CAP = 1               # 정식 운영의 투고하지 않은 창작자
+CAP = 3                    # 종합 차트 곡 수: 시범·정식 모두 모든 창작자 3곡 (2026-12-01 결정)
 NEW_DAYS = 28              # 신곡: 주 마지막 날 기준 발매 4주 이내
-VER = [(6, 1.3), (5.5, 1.2), (5, 1.1)]
 DAY = re.compile(r"^\d{4}-\d\d-\d\d$")
 URL = re.compile(r"^https?://\S+$", re.I)
 ORD = ["첫째", "둘째", "셋째", "넷째", "다섯째"]
@@ -74,31 +72,12 @@ def num(x) -> float:
         return 0.0
 
 
-def vmult(s: dict) -> float:
-    x = num(s.get("sunoVer"))
-    for k, m in VER:
-        if x >= k:
-            return m
-    return 1.0
-
-
-def ver_label(s: dict):
-    x = num(s.get("sunoVer"))
-    if x < 5:
-        return None
-    return "v" + (str(int(x)) if x == int(x) else str(x))
-
-
 def kind(s: dict):
     if s.get("op"):
         return "op"
     if s.get("corp"):
         return "corp"
     return None
-
-
-def is_sub(s: dict) -> bool:
-    return bool(s.get("fromSub") or s.get("sub"))
 
 
 def who(s: dict) -> str:
@@ -209,26 +188,13 @@ def views_of(s: dict, w: str) -> int:
 
 def score_of(s: dict, w: str) -> dict:
     n = views_of(s, w)
-    m = vmult(s)
-    return {"views": n, "mult": m, "score": jround(math.sqrt(n) * m)}
+    return {"views": n, "score": jround(math.sqrt(n))}  # 수노 버전 가산은 2026-12-01에 없앰
 
 
-def sub_since(songs: list[dict]) -> dict[str, str]:
-    m: dict[str, str] = {}
-    for s in songs:
-        if is_sub(s):
-            c, a = who(s), str(s.get("addedAt") or CUTOFF)
-            if c not in m or a < m[c]:
-                m[c] = a
-    return m
-
-
-def cap_for(c: str, w: str, only_new: bool, since: dict[str, str]) -> int:
+def cap_for(only_new: bool, w: str) -> int:
     if only_new:
         return 1 if w >= NEW1_FROM else CAP
-    if w < BADGE_FROM:
-        return CAP
-    return CAP if (c in since and since[c] <= add(w, 6)) else BASE_CAP
+    return CAP
 
 
 def ranked(songs: list[dict], w: str, only_new: bool) -> list[dict]:
@@ -246,13 +212,12 @@ def ranked(songs: list[dict], w: str, only_new: bool) -> list[dict]:
 
     rows = [{"s": s, **score_of(s, w)} for s in songs if elig(s)]
     rows.sort(key=lambda r: (-r["score"], str(r["s"].get("title", "")).casefold(), r["s"]["id"]))
-    since = sub_since(songs)
     seen: dict[str, int] = {}
     out = []
     for r in rows:
         c = who(r["s"])
         seen[c] = seen.get(c, 0) + 1
-        if seen[c] <= cap_for(c, w, only_new, since):
+        if seen[c] <= cap_for(only_new, w):
             out.append(r)
     return out
 
@@ -264,15 +229,12 @@ def song_out(r: dict) -> dict:
         "title": s.get("title", ""),
         "artist": s.get("artist", ""),
         "creator": who(s),
-        "genre": s.get("genre") or "미분류",
-        "ver": ver_label(s),
         "url": s.get("url") if URL.match(str(s.get("url") or "")) else None,
         "kind": kind(s),
         "rank": r.get("rank"),
         "prev": r.get("prev"),
         "score": r["score"],
         "views": r["views"],
-        "mult": r["mult"],
     }
 
 
@@ -361,9 +323,33 @@ def build_week(songs: list[dict], w: str) -> dict:
     if not chart["pilot"]:
         top = next((x for x in chart["all"] if x["rank"] == 1), None)
         if top and top["score"] > 0:
-            champ = {k: top[k] for k in ("id", "title", "artist", "creator", "genre", "url", "score")}
+            champ = {k: top[k] for k in ("id", "title", "artist", "creator", "url", "score")}
     chart["champion"] = champ
     return chart
+
+
+def sub_news(songs: list[dict], c: dict) -> list[str]:
+    """투고한 곡(sub·fromSub)이 그 주에 처음 종합 10위 안, 종합 1위, 신곡 차트 1위에 오르면 알릴 거리.
+    이메일_안내문.md 6절 '순위 소식'으로 창작자에게 알린다."""
+    subs = {s["id"] for s in songs if s.get("sub") or s.get("fromSub")}
+    if not subs:
+        return []
+    past10 = set()
+    for p in CHARTS.glob("*.json"):
+        if p.stem < c["week"]:
+            pc = json.loads(p.read_text(encoding="utf-8"))
+            past10 |= {x["id"] for x in pc.get("all", []) if x.get("rank") and x["rank"] <= 10}
+    out = []
+    for x in c["all"]:
+        if x["id"] in subs and x["rank"]:
+            if x["rank"] == 1:
+                out.append(f"종합 1위: 「{x['title']}」 · {x['artist']} (배지는 요청하면 보냄)")
+            elif x["rank"] <= 10 and x["id"] not in past10:
+                out.append(f"처음 종합 10위 안({x['rank']}위): 「{x['title']}」 · {x['artist']}")
+    for x in c["new"]:
+        if x["id"] in subs and x["rank"] == 1:
+            out.append(f"신곡 차트 1위: 「{x['title']}」 · {x['artist']}")
+    return out
 
 
 def kind_of_creator(e: dict, rows: list[dict]):
@@ -472,6 +458,9 @@ def main(argv=None) -> int:
                       f"신곡 {len(c['new'])}곡, 창작자 {len(c['creators'])}팀")
         for x in top:
             report.append(f"   {x['rank']}. {x['title']} · {x['artist']} {x['score']}점 (+{x['views']:,})")
+        news = sub_news(songs, c)
+        report.append("   투고곡 소식: " + ("없음" if not news else f"{len(news)}건 (이메일_안내문 6절로 알림)"))
+        report.extend("   - " + n for n in news)
         if not a.check:
             write_json(CHARTS / f"{w}.json", c)
 

@@ -1,7 +1,7 @@
 /* 오르골 차트: 1위 배지 만들기 (/badge/?w=주 월요일)
    메뉴에 없는 페이지. 1위 축하 이메일에 이 주소를 넣거나, 여기서 받은 PNG를 붙여 보낸다. */
 (() => {
-const {esc, getJSON, disc, toast} = window.Orgel;
+const {esc, getJSON, toast} = window.Orgel;
 const $ = s => document.querySelector(s);
 const SIZE = 800;
 
@@ -12,6 +12,13 @@ function svgImage(svg) {
     im.onerror = rej;
     im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   });
+}
+
+function fitSize(ctx, text, family, size, maxW) {
+  let s = size;
+  ctx.font = `400 ${s}px ${family}`;
+  while (ctx.measureText(text).width > maxW && s > 40) { s -= 4; ctx.font = `400 ${s}px ${family}`; }
+  return s;
 }
 
 function fitText(ctx, text, weight, family, size, maxW) {
@@ -32,7 +39,7 @@ async function draw(c, champ) {
   const text = "오르골 차트" + c.name + champ.title + champ.artist;
   try {
     await Promise.all([
-      document.fonts.load(`400 150px 'Black Han Sans'`, "1위"),
+      document.fonts.load(`400 150px 'Black Han Sans'`, "오르골 차트1위"),
       document.fonts.load(`700 40px 'Noto Sans KR'`, text),
     ]);
   } catch (_) {}
@@ -43,14 +50,13 @@ async function draw(c, champ) {
   x.fillStyle = "#e9b949"; x.beginPath(); x.arc(C, C, 392, 0, Math.PI * 2); x.fill();
   x.fillStyle = "#a8142d"; x.beginPath(); x.arc(C, C, 362, 0, Math.PI * 2); x.fill();
   x.strokeStyle = "#e9b949"; x.lineWidth = 3; x.setLineDash([2, 10]); x.beginPath(); x.arc(C, C, 350, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
-  const box = await svgImage(disc(champ, ""));
-  x.drawImage(box, 300, 96, 200, 200);
+  /* '오르골 차트'와 '1위'를 원 안에서 최대한 크게, 주 이름과 곡 정보는 작게 (12/1 결정) */
   x.textAlign = "center"; x.textBaseline = "alphabetic";
-  x.fillStyle = "#fff"; x.font = `700 40px ${SANS}`; x.fillText("오르골 차트", C, 352);
-  x.fillStyle = "#f6dc9a"; x.font = `700 30px ${SANS}`; x.fillText(c.name, C, 400);
-  x.fillStyle = "#e9b949"; x.font = `400 170px ${DISPLAY}`; x.fillText("1위", C, 552);
-  x.fillStyle = "#fff"; x.fillText(fitText(x, champ.title, 700, SANS, 40, 560), C, 618);
-  x.fillStyle = "#f6dc9a"; x.fillText(fitText(x, champ.artist, 700, SANS, 30, 480), C, 664);
+  x.fillStyle = "#fff"; x.font = `400 ${fitSize(x, "오르골 차트", DISPLAY, 132, 540)}px ${DISPLAY}`; x.fillText("오르골 차트", C, 262);
+  x.fillStyle = "#e9b949"; x.font = `400 ${fitSize(x, "1위", DISPLAY, 300, 600)}px ${DISPLAY}`; x.fillText("1위", C, 540);
+  x.fillStyle = "#f6dc9a"; x.font = `700 26px ${SANS}`; x.fillText(c.name, C, 598);
+  x.fillStyle = "#fff"; x.fillText(fitText(x, champ.title, 700, SANS, 30, 470), C, 644);
+  x.fillStyle = "#f6dc9a"; x.fillText(fitText(x, champ.artist, 700, SANS, 22, 360), C, 680);
   return new Promise(res => cv.toBlob(res, "image/png"));
 }
 
@@ -77,7 +83,7 @@ async function draw(c, champ) {
   const url = URL.createObjectURL(blob);
   const file = `orgelchart-${c.week}-no1.png`;
   const link = `https://orgelchart.com/?w=${c.week}`;
-  const line = `🏆 오르골 차트 ${c.name} 1위 (사람이 쓰고 AI가 부른 노래 주간 차트) ${link}`;
+  const line = `🏆 오르골 차트 ${c.name} 1위 (AI 음악 차트) ${link}`;
   $("#out").innerHTML = `<img src="${url}" width="400" height="400" alt="${esc(c.name)} 오르골 차트 1위 배지: ${esc(champ.title)}, ${esc(champ.artist)}"><p class="acts"><a class="btn solid" href="${url}" download="${esc(file)}">배지 이미지 내려받기 (PNG)</a></p><p class="note">영상 설명란에 붙여 넣을 문구</p><p class="copyline" id="line">${esc(line)}</p><p class="acts"><button class="btn" id="copy" type="button">문구 복사</button><a class="btn" href="${esc(link)}">그 주 차트 보기</a></p>${others}`;
   $("#copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(line); toast("복사했습니다"); } catch (_) { toast("문구를 길게 눌러 복사해 주세요"); }
