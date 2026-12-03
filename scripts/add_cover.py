@@ -114,7 +114,7 @@ def main(argv=None) -> int:
         ap.error("곡과 이미지 파일을 함께 주세요")
     sid = song_id(a.song)
     if sid not in names:
-        print(f"알림: {sid}는 data/songs.csv에 아직 없습니다(곡을 먼저 실어야 차트에 커버가 보입니다).")
+        print(f"알림: {sid}는 data/songs.csv에 아직 없습니다(곡을 먼저 차트에 올려야 커버가 보입니다).")
     else:
         print(f"곡: {names[sid]}")
     add(sid, a.image)

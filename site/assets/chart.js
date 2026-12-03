@@ -1,6 +1,6 @@
 /* 오르골 차트: 차트 화면 (2026-12 API 전환판)
    순위와 숫자는 scripts/build_charts.py가 매일 오전 10시에 만든 data/chart.json을 그대로 보여 준다.
-   조회수는 YouTube API 서비스로 받은 YouTube의 누적 조회수이고, 순위는 오르골 차트가 매긴다. */
+   조회수는 YouTube API 서비스로 받은 YouTube의 누적 조회수이고, 순위는 오르골 차트가 정한다. */
 (() => {
 const {esc, okUrl, md, num, disc, setCovers, getJSON} = window.Orgel;
 const $ = s => document.querySelector(s);
@@ -18,7 +18,7 @@ const when = iso => {
 };
 const exLabel = k => k === "op" ? "운영자 참여 앨범" : k === "corp" ? "기업 홍보곡" : "";
 const exShort = k => k === "op" ? "운영자<br>참여" : k === "corp" ? "기업<br>홍보곡" : "";
-const newTag = r => r.isNew ? '<span class="chg new" title="최근 7일 안에 차트에 실린 곡">NEW</span>' : "";
+const newTag = r => r.isNew ? '<span class="chg new" title="최근 7일 안에 차트에 새로 진입한 곡">NEW</span>' : "";
 const listen = s => { const u = okUrl(s.url); return u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(s.title)} 유튜브에서 듣기">듣기</a>` : ""; };
 const views = r => `<b>${num(r.views)}회</b><small>${md(r.released)} 발매</small>`;
 const rkCell = r => `<div class="rk">${r.rank == null ? (r.kind ? `<span class="exk ${r.kind}" aria-label="${esc(exLabel(r.kind))}, 순위 없음">${exShort(r.kind)}</span>` : '<span class="n" aria-label="순위 없음">–</span>') : `<span class="n" aria-label="${r.rank}위">${r.rank}</span>`}${newTag(r)}</div>`;
@@ -43,7 +43,7 @@ function renderChart() {
   $("#how").innerHTML = S.view === "new"
     ? `발매 ${weeks}주 안의 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 1곡씩 오릅니다. <a href="/about/">차트 안내</a>`
     : `2026년 6월 23일 이후 나온 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 3곡까지 오릅니다. <a href="/about/">차트 안내</a>`;
-  const notes = ["순위는 매일 오전 10시에 새로 매기고, 매주 월요일 오전 10시 기준 신곡 차트 1위가 그 주의 신곡 1위입니다."];
+  const notes = ["순위는 매일 오전 10시에 바뀝니다. 매주 월요일 오전 10시 기준 신곡 차트 1위가 그 주의 신곡 1위입니다."];
   if (c.pilot) notes.push("2026년 12월까지는 시범 운영 기간입니다.");
   $("#note").innerHTML = notes.join(" ");
 }

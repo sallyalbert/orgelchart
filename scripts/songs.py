@@ -10,7 +10,7 @@ YouTube API로 받은 조회수는 30일 넘게 저장할 수 없어서, 매일 
   artist    아티스트 이름 (화면에 보이는 이름)
   creator   창작자 이름. 곡 수 제한(누적 3곡, 신곡 1곡)을 셀 때 쓴다. 비우면 artist와 같다
   released  발매일 YYYY-MM-DD. 한국 시간으로 처음 공개된 날
-  added     차트에 실은 날 YYYY-MM-DD. 실은 뒤 7일 동안 NEW 표시
+  added     차트에 올린 날 YYYY-MM-DD. 올린 뒤 7일 동안 NEW 표시
   sub       투고한 곡이면 y
   corp      기업 홍보곡이면 y (순위 없이 '–')
   op        운영자 참여 곡이면 y (순위 없이 '–')
@@ -81,7 +81,7 @@ def load(path: Path = SONGS_CSV) -> list[dict]:
         if not is_day(r.get("released")):
             errs.append(f"{where}: 발매일(released)이 YYYY-MM-DD가 아닙니다")
         if r.get("added") and not is_day(r.get("added")):
-            errs.append(f"{where}: 실은 날(added)이 YYYY-MM-DD가 아닙니다")
+            errs.append(f"{where}: 올린 날(added)이 YYYY-MM-DD가 아닙니다")
         if str(r.get("suno", "")).lower() == "v6-mini":
             errs.append(f"{where}: v6-mini(무료 플랜) 곡은 받지 않습니다")
         if yes(r.get("corp")) and yes(r.get("op")):

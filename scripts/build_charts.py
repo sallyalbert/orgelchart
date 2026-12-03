@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """오르골 차트 화면 데이터 만들기 (2026-12 API 전환판).
 
-순위는 YouTube가 보여 주는 누적 조회수 그대로 매긴다. 점수·주간 증가분·합계는 만들지 않는다
+순위는 YouTube가 보여 주는 누적 조회수 그대로 정한다. 점수·주간 증가분·합계는 만들지 않는다
 (YouTube API 정책 III.E.4.h: API 데이터로 새 지표를 만들지 않음).
 
 입력
@@ -104,7 +104,7 @@ def write_json(p: Path, obj) -> None:
 # ---------------------------------------------------------------- 차트 계산
 
 def ranked(rows: list[dict], cap: int) -> list[dict]:
-    """누적 조회수 순으로 놓고 창작자마다 cap곡까지. 순위는 op·corp를 빼고 매긴다."""
+    """누적 조회수 순으로 놓고 창작자마다 cap곡까지. 순위는 op·corp를 빼고 정한다."""
     rows = sorted(rows, key=lambda r: (-r["views"], r["title"].casefold(), r["id"]))
     seen: dict[str, int] = {}
     out = []
