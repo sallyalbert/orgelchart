@@ -24,6 +24,7 @@ build_charts.py가 만든 build/notices.json을 읽어, 차트 갱신이 끝난 
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import html
 import json
@@ -133,7 +134,18 @@ def _also(n: dict, after_listed: bool) -> str:
     return f"{n['name']} 신곡 1위에도 올랐습니다."
 
 
-def compose(group: list[dict], cover: bool = False) -> dict:
+BADGE_ATTACHED = "1위 배지 이미지를 붙여 보내 드립니다. 썸네일이나 앨범 소개에 자유롭게 쓰세요."
+BADGE_BY_REPLY = "이 메일에 답장을 주시면 1위 배지 이미지를 보내 드리겠습니다."
+
+
+def badge_file(group: list[dict]) -> Path | None:
+    """정식 운영 신곡 1위 소식이면 make_cards.py가 만든 배지 PNG"""
+    n = next((n for n in group if n["kind"] == "new1" and n.get("official")), None)
+    f = ROOT / "build" / f"badge-{n['week']}.png" if n else None
+    return f if f and f.exists() and f.stat().st_size > 1000 else None
+
+
+def compose(group: list[dict], cover: bool = False, badge_attached: bool = False) -> dict:
     """같은 곡의 소식(수록 알림·순위 소식)을 메일 한 통으로"""
     group = sorted(group, key=lambda n: ORDER[n["kind"]])
     top, rest = group[0], group[1:]
@@ -151,7 +163,7 @@ def compose(group: list[dict], cover: bool = False) -> dict:
         cheer = " ".join(_also(n, True) for n in rest) + " 축하드립니다!" if rest else ""
         bullets = ["순위는 매일 오전 10시에 바뀝니다. 처음 누적 차트 10위 안에 진입하거나 누적·신곡 차트 1위에 오르면 이메일로 알려 드리겠습니다."]
         if badge:
-            bullets.append("이 메일에 답장을 주시면 1위 배지 이미지를 보내 드리겠습니다.")
+            bullets.append(BADGE_ATTACHED if badge_attached else BADGE_BY_REPLY)
         if cover:
             bullets.append("보내 주신 커버는 차트와 인스타그램 카드에서 오르골 그림 대신 쓰겠습니다.")
         bullets.append(f'차트 안내: <a href="{SITE}/about/">orgelchart.com/about</a>')
@@ -175,7 +187,7 @@ def compose(group: list[dict], cover: bool = False) -> dict:
     rows.append(("차트 보기", "orgelchart.com", f"{SITE}/"))
     extra = []
     if badge:
-        extra.append("이 메일에 답장을 주시면 1위 배지 이미지를 보내 드리겠습니다.")
+        extra.append(BADGE_ATTACHED if badge_attached else BADGE_BY_REPLY)
     bye = "앞으로도 좋은 노래 기대하겠습니다. 감사합니다."
     body_html = _wrap([_p(html.escape(hi)), _p(html.escape(lead)), _box("순위 소식", rows), *[_p(e) for e in extra],
                        _sign(bye)])
@@ -242,9 +254,13 @@ def submitters(token: str, site: str) -> dict[str, str]:
 
 # ---------------------------------------------------------------- 보내기
 
-def send(key: str, to: str, msg: dict, idem: str) -> None:
-    body = json.dumps({"from": FROM, "to": [to], "reply_to": REPLY_TO, "subject": msg["subject"],
-                       "text": msg["text"], "html": msg["html"]}).encode("utf-8")
+def send(key: str, to: str, msg: dict, idem: str, attach: Path | None = None) -> None:
+    payload = {"from": FROM, "to": [to], "reply_to": REPLY_TO, "subject": msg["subject"],
+               "text": msg["text"], "html": msg["html"]}
+    if attach:
+        payload["attachments"] = [{"filename": f"orgelchart-{attach.stem.removeprefix('badge-')}-new-no1.png",
+                                   "content": base64.b64encode(attach.read_bytes()).decode("ascii")}]
+    body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request("https://api.resend.com/emails", data=body, method="POST", headers={
         "Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": UA,
         "Idempotency-Key": idem})
@@ -311,7 +327,7 @@ def main(argv=None) -> int:
 
     if a.dry_run:
         for g in groups.values():
-            m = compose(g, cover=g[0]["id"] in covers)
+            m = compose(g, cover=g[0]["id"] in covers, badge_attached=bool(badge_file(g)))
             print(f"=== {' + '.join(LABEL[n['kind']] for n in sorted(g, key=lambda n: ORDER[n['kind']]))} ===\n"
                   f"제목: {m['subject']}\n\n{m['text']}\n")
         return 0
@@ -349,14 +365,16 @@ def main(argv=None) -> int:
                 write_miles(miles)
             continue
         stamp = "once" if has_listed else (n0.get("week") or week)
+        badge = badge_file(g)
         try:
-            send(key, to, compose(g, cover=sid in covers), f"{'-'.join(n['kind'] for n in g)}-{sid}-{stamp}")
+            send(key, to, compose(g, cover=sid in covers, badge_attached=bool(badge)),
+                 f"{'-'.join(n['kind'] for n in g)}-{sid}-{stamp}", attach=badge)
         except RuntimeError as e:
             lines.append(f"- 보내지 못함({e})" + (" — 다음 갱신 때 다시 보냅니다: " if has_listed and len(g) == 1
                                                  else " — 직접 보내 주세요: ") + what)
             results += [{"kind": n["kind"], "id": sid, "status": "failed"} for n in g]
             continue
-        lines.append(f"- 보냄: {what}")
+        lines.append(f"- 보냄: {what}" + (" (1위 배지 첨부)" if badge else ""))
         results += [{"kind": n["kind"], "id": sid, "status": "sent"} for n in g]
         if has_listed:
             miles.append({"id": sid, "kind": "listed", "week": week})
