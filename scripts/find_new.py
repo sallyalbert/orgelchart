@@ -27,6 +27,7 @@
   python3 scripts/find_new.py                    찾아서 메일 보내기 (YOUTUBE_API_KEY, RESEND_API_KEY)
   python3 scripts/find_new.py --dry-run          보내지 않고 build/candidates.md에만 쓰기
   python3 scripts/find_new.py --days 14          검색 기간(기본 8일)
+  python3 scripts/find_new.py --explain <영상 주소나 ID> ...   그 곡이 왜 후보에 없는지 build/explain.md에 씀
 """
 
 from __future__ import annotations
@@ -358,6 +359,91 @@ def compose(res: dict) -> dict:
     return {"subject": subject, "text": "\n\n".join(parts) + "\n", "count": n}
 
 
+def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
+    """주어진 영상이 차트·후보에 없는 까닭을 규칙 하나하나로 적는다(조회수 숫자는 적지 않음)"""
+    songs = S.load()
+    skip = load_skip()
+    in_chart = {s["video"]: s for s in songs if s["video"]}
+    meta = videos(list(in_chart), key, "snippet")
+    ch_count: dict[str, int] = {}
+    corp_ch = set()
+    for s in songs:
+        cid = meta.get(s["video"], {}).get("snippet", {}).get("channelId")
+        if cid:
+            ch_count[cid] = ch_count.get(cid, 0) + 1
+            if s.get("kind") == "corp":
+                corp_ch.add(cid)
+    info = videos(ids, key, "snippet,statistics,status,contentDetails")
+    chs = channels([v["snippet"]["channelId"] for v in info.values()], key)
+    since_new = today - dt.timedelta(days=KNOWN_DAYS)
+    since_search = today - dt.timedelta(days=days)
+    terms = load_terms()
+    out = []
+    for vid in ids:
+        v = info.get(vid)
+        head = f"## https://www.youtube.com/watch?v={vid}"
+        if not v:
+            out.append(f"{head}\n- API가 돌려주지 않음(지웠거나 비공개)\n")
+            continue
+        sn, cd = v.get("snippet", {}), v.get("contentDetails", {})
+        cid = sn.get("channelId", "")
+        ch = chs.get(cid, {})
+        title = unicodedata.normalize("NFKC", sn.get("title", ""))
+        d = kst_day(sn.get("publishedAt", ""))
+        views = int(v.get("statistics", {}).get("viewCount", 0) or 0)
+        sec = seconds(cd.get("duration", ""))
+        lang = (sn.get("defaultAudioLanguage") or sn.get("defaultLanguage") or "").lower()
+        known = cid in ch_count
+        strong = MUSIC_STRONG.search(title)
+        lines = [head, f"- 제목: {sn.get('title', '')}", f"- 채널: {sn.get('channelTitle', '')} ({channel_link(ch, cid)})",
+                 f"- 공개일(한국 시간): {d}", f"- 길이: {sec // 60}분 {sec % 60}초 · 카테고리 {sn.get('categoryId')} · 영상 언어 {lang or '없음'}",
+                 f"- 조회수: {'5천 회 이상' if views >= MIN_VIEWS else '5천 회 미만'}"]
+        why = []
+        if vid in in_chart:
+            why.append("이미 곡목록에 있음")
+        if vid in skip["video"] or cid in skip["channel"] or sn.get("channelTitle", "").lower() in skip["name"]:
+            why.append("data/skip.csv에 있음")
+        if cid in corp_ch:
+            why.append("기업 홍보곡 채널")
+        if known:
+            why.append(f"차트에 있는 채널(이미 {ch_count[cid]}곡) → 업로드 목록으로 봄")
+            if d and d < since_new:
+                why.append(f"하지만 최근 4주({since_new} 이후) 업로드가 아니라 신곡 후보에서 빠짐")
+        else:
+            why.append("차트에 없는 채널 → 검색어로만 찾을 수 있음")
+            if d and d < since_search:
+                why.append(f"하지만 검색 기간(지난 {days}일, {since_search} 이후) 밖에 공개됨")
+            hit = [t for t in terms if all(w.lower() in (title + " " + sn.get("description", "") + " " +
+                                                          " ".join(sn.get("tags", []) or [])).lower() for w in t.split())]
+            why.append("검색어 낱말이 모두 들어 있는 것: " + (", ".join(hit) if hit else "없음(검색에 잡히기 어려움)"))
+        if d and d < FIRST_DAY:
+            why.append("6/23 이전 공개")
+        m = DROP_TITLE.search(title)
+        if m:
+            why.append(f"제목 제외어 '{m.group(0)}'")
+        m = NOT_MUSIC.search(title)
+        if m:
+            why.append(f"노래 아닌 영상 표시 '{m.group(0)}'")
+        m = MAYBE_DRAMA.search(title)
+        if m and not strong:
+            why.append(f"드라마 표시 '{m.group(0)}'가 있고 MV·OST 표시가 없음")
+        if not (known or strong or sn.get("categoryId") == "10"):
+            why.append("음악 카테고리가 아니고 제목에 MV·OST·Lyric 같은 표시도 없음")
+        if not 61 <= sec <= 720:
+            why.append("길이가 1분 이하이거나 12분 넘음")
+        if not (lang.startswith("ko") or HANGUL.search(title) or (known and not KANA.search(title))):
+            why.append("한국어 곡으로 보이지 않음(제목에 한글 없음, 영상 언어 표시 없음)")
+        if views < MIN_VIEWS:
+            why.append("조회수 5천 회 미만" + (" → '지켜볼 곡'" if known else ""))
+        if sn.get("categoryId") == "25":
+            why.append("뉴스 카테고리")
+        signs = ai_signs(v, ch)
+        lines.append("- AI 표시: " + (", ".join(signs) if signs else "제목·설명·태그·채널 소개에서 못 찾음"))
+        lines.append("- 판단: " + " / ".join(why))
+        out.append("\n".join(lines) + "\n")
+    return f"# 후보 누락 확인 ({today})\n\n" + "\n".join(out)
+
+
 def send(key: str, to: str, msg: dict, idem: str) -> None:
     body = json.dumps({"from": FROM, "to": [to], "subject": msg["subject"], "text": msg["text"]}).encode("utf-8")
     req = urllib.request.Request("https://api.resend.com/emails", data=body, method="POST", headers={
@@ -381,12 +467,21 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="메일을 보내지 않고 build/candidates.md에만 씀")
     ap.add_argument("--days", type=int, default=8, help="검색 기간(일). 기본 8")
+    ap.add_argument("--explain", nargs="+", metavar="영상", help="이 영상들이 왜 후보에 없는지 확인 (메일 없음)")
     a = ap.parse_args(argv)
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
     if not key:
         print("멈춤: YOUTUBE_API_KEY가 없습니다")
         return 2
     today = dt.datetime.now(KST).date()
+    if a.explain:
+        ids = [S.video_id(x) or x for x in a.explain]
+        text = explain(key, today, a.days, ids)
+        out = S.ROOT / "build" / "explain.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(f"{len(ids)}개를 확인해 build/explain.md에 썼습니다")
+        return 0
     res = find(key, today, a.days)
     msg = compose(res)
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
