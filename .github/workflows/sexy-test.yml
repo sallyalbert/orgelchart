@@ -1,0 +1,50 @@
+# 임시: 조선힙합 채널에서 같은 곡의 먼저 나온 영상이 있는지 확인. 확인 뒤 지운다.
+name: 같은 곡 확인 (임시)
+on:
+  push:
+    branches: [new-song-finder]
+permissions:
+  contents: read
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: 곡목록은 main의 최신본으로
+        run: |
+          git fetch --depth=1 origin main
+          git checkout FETCH_HEAD -- data/songs.csv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          mkdir -p build
+          python3 - > build/same.txt <<'PY'
+          import os, sys, re
+          sys.path.insert(0, "scripts")
+          import songs as S, find_new as F
+          key = os.environ["YOUTUBE_API_KEY"]
+          vid = [s["video"] for s in S.load() if s["artist"] == "조선힙합"][0]
+          cid = F.videos([vid], key, "snippet")[vid]["snippet"]["channelId"]
+          ids, token = [], None
+          for _ in range(10):
+              q = {"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": 50}
+              if token: q["pageToken"] = token
+              r = F.api("playlistItems", q, key)
+              ids += [it["contentDetails"]["videoId"] for it in r.get("items", [])]
+              token = r.get("nextPageToken")
+              if not token: break
+          det = F.videos(ids, key, "snippet,contentDetails")
+          for i, v in det.items():
+              t = v["snippet"]["title"]
+              if re.search(r"섹시|큐티|뷰티", t):
+                  print(i, "|", t, "|", F.kst_day(v["snippet"]["publishedAt"]), "|", v["contentDetails"]["duration"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: same
+          path: build/same.txt
+          retention-days: 1
