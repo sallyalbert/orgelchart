@@ -441,6 +441,38 @@ def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
         lines.append("- AI 표시: " + (", ".join(signs) if signs else "제목·설명·태그·채널 소개에서 못 찾음"))
         lines.append("- 판단: " + " / ".join(why))
         out.append("\n".join(lines) + "\n")
+    # 같은 채널의 6/23 이후 곡: 운영자가 '조회수 상위 2곡 + 최근 4주 신곡 1곡'을 고를 수 있게 (숫자 없이 순서만)
+    for cid in dict.fromkeys(v["snippet"]["channelId"] for v in info.values()):
+        if cid in corp_ch:
+            continue
+        r = api("playlistItems", {"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": 50}, key)
+        ups = [it["contentDetails"]["videoId"] for it in r.get("items", []) if it.get("contentDetails", {}).get("videoId")]
+        det = videos(ups, key, "snippet,statistics,contentDetails")
+        rows = []
+        for uid, u in det.items():
+            usn = u.get("snippet", {})
+            ud = kst_day(usn.get("publishedAt", ""))
+            if not ud or ud < FIRST_DAY:
+                continue
+            t = unicodedata.normalize("NFKC", usn.get("title", ""))
+            usec = seconds(u.get("contentDetails", {}).get("duration", ""))
+            uv = int(u.get("statistics", {}).get("viewCount", 0) or 0)
+            flags = []
+            for rx, label in ((DROP_TITLE, "제외어"), (NOT_MUSIC, "노래 아님")):
+                m = rx.search(t)
+                if m:
+                    flags.append(f"{label} '{m.group(0)}'")
+            if not 61 <= usec <= 720:
+                flags.append("길이")
+            if uv < MIN_VIEWS:
+                flags.append("5천 미만")
+            if uid in in_chart:
+                flags.append("곡목록에 있음")
+            rows.append((uv, f"- {ud.month}/{ud.day} 「{usn.get('title', '')}」 {usec // 60}:{usec % 60:02d}"
+                             f"{' · ' + ', '.join(flags) if flags else ''}\n  https://www.youtube.com/watch?v={uid}"))
+        rows.sort(key=lambda x: -x[0])
+        name = chs.get(cid, {}).get("snippet", {}).get("title", cid)
+        out.append(f"## {name}: 6/23 이후 업로드 {len(rows)}개 (조회수순, 최근 50개 안에서)\n" + "\n".join(x[1] for x in rows[:15]) + "\n")
     return f"# 후보 누락 확인 ({today})\n\n" + "\n".join(out)
 
 
