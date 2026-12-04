@@ -1,0 +1,28 @@
+# 임시: 6/23 이후 전체 검색을 메일 없이 한 번 돌린다(운영자 요청 12/5). 확인 뒤 지운다.
+name: 신곡 후보 전체 검색 (임시)
+on:
+  push:
+    branches: [new-song-finder]
+permissions:
+  contents: read
+jobs:
+  wide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 곡목록은 main의 최신본으로
+        run: |
+          git fetch --depth=1 origin main
+          git checkout FETCH_HEAD -- data/songs.csv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 scripts/find_new.py --dry-run --wide
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidates
+          path: build/candidates.md
+          retention-days: 1
