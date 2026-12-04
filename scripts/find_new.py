@@ -6,7 +6,9 @@
 
 찾는 곳
   1. 이미 차트에 있는 창작자 채널의 새 업로드 (채널마다 업로드 목록 1번, 할당량 1)
-  2. data/search_terms.txt의 검색어로 최근 며칠 안에 올라온 영상 (검색 1번에 검색 몫 1)
+  2. data/search_terms.txt의 검색어로 지난 4주 안에 올라온 영상 (검색 1번에 검색 몫 1)
+     매달 첫 월요일에는 기간 없이 6/23 이후 전체를 검색한다(전에 손으로 하던 월간 점검 대신)
+  3. 새 창작자가 잡히면 그 채널의 6/23 이후 다른 곡도 조회수순으로 2곡까지 붙인다
 
 거르는 기준 (오르골차트_정리.md '수록 기준'·'곡 찾는 방법')
   - 2026-06-23 이후 공개, 기존 창작자 곡은 최근 8주 안에 공개된 것만
@@ -26,7 +28,8 @@
 
   python3 scripts/find_new.py                    찾아서 메일 보내기 (YOUTUBE_API_KEY, RESEND_API_KEY)
   python3 scripts/find_new.py --dry-run          보내지 않고 build/candidates.md에만 쓰기
-  python3 scripts/find_new.py --days 14          검색 기간(기본 8일)
+  python3 scripts/find_new.py --days 14          검색 기간(기본 28일)
+  python3 scripts/find_new.py --wide             6/23 이후 전체 검색(매달 첫 월요일에는 저절로)
   python3 scripts/find_new.py --explain <영상 주소나 ID> ...   그 곡이 왜 후보에 없는지 build/explain.md에 씀
 """
 
@@ -54,6 +57,8 @@ KST = dt.timezone(dt.timedelta(hours=9))
 FIRST_DAY = dt.date(2026, 6, 23)          # 이 날 이후 처음 공개된 곡만
 KNOWN_DAYS = 28                           # 기존 창작자: 최근 4주 신곡
 PER_CHANNEL = 2                           # 채널마다 보여 줄 곡 수
+SEARCH_DAYS = 28                          # 검색 기간 기본값(4주). 늦게 5천 회를 넘는 곡도 잡으려고
+OTHER_PAGES = 2                           # 새 채널의 다른 곡을 볼 때 업로드 목록을 몇 쪽(50개씩)까지 읽을지
 MIN_VIEWS = 5000                          # 운영자가 올리는 곡의 조회수 기준
 TERMS = S.ROOT / "data" / "search_terms.txt"
 SKIP = S.ROOT / "data" / "skip.csv"
@@ -198,9 +203,52 @@ def channel_link(ch: dict | None, cid: str) -> str:
     return f"https://www.youtube.com/{h}" if h.startswith("@") else f"https://www.youtube.com/channel/{cid}"
 
 
+def channel_songs(cid: str, key: str, pages: int, today: dt.date, in_chart: set | None = None) -> list[dict]:
+    """채널의 6/23 이후 업로드를 조회수순으로. 노래가 아닐 수 있는 것에는 flags를 단다"""
+    ups, token = [], None
+    for _ in range(pages):
+        q = {"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": 50}
+        if token:
+            q["pageToken"] = token
+        r = api("playlistItems", q, key)
+        got = [(it["contentDetails"]["videoId"], kst_day(it["contentDetails"].get("videoPublishedAt", "")))
+               for it in r.get("items", []) if it.get("contentDetails", {}).get("videoId")]
+        ups += [g for g, gd in got if gd and gd >= FIRST_DAY]
+        token = r.get("nextPageToken")
+        if not token or any(gd and gd < FIRST_DAY for _, gd in got):
+            break
+    since_new = today - dt.timedelta(days=KNOWN_DAYS)
+    rows = []
+    for uid, u in videos(ups, key, "snippet,statistics,contentDetails").items():
+        usn = u.get("snippet", {})
+        ud = kst_day(usn.get("publishedAt", ""))
+        if not ud or ud < FIRST_DAY:
+            continue
+        t = unicodedata.normalize("NFKC", usn.get("title", ""))
+        usec = seconds(u.get("contentDetails", {}).get("duration", ""))
+        uv = int(u.get("statistics", {}).get("viewCount", 0) or 0)
+        flags = []
+        for rx, label in ((DROP_TITLE, "제외어"), (NOT_MUSIC, "노래 아님")):
+            m = rx.search(t)
+            if m:
+                flags.append(f"{label} '{m.group(0)}'")
+        if MAYBE_DRAMA.search(t) and not MUSIC_STRONG.search(t):
+            flags.append("드라마 회차일 수 있음")
+        if not 61 <= usec <= 720:
+            flags.append("길이")
+        if uv < MIN_VIEWS:
+            flags.append("5천 미만")
+        if in_chart and uid in in_chart:
+            flags.append("곡목록에 있음")
+        rows.append({"id": uid, "title": usn.get("title", "").strip(), "day": ud, "sec": usec, "views": uv,
+                     "flags": flags, "recent": ud >= since_new})
+    rows.sort(key=lambda x: -x["views"])
+    return rows
+
+
 # ---------------------------------------------------------------- 찾기
 
-def find(key: str, today: dt.date, days: int) -> dict:
+def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
     songs = S.load()
     skip = load_skip()
     known_v = {s["video"] for s in songs if s["video"]} | skip["video"]
@@ -237,8 +285,8 @@ def find(key: str, today: dt.date, days: int) -> dict:
                 pool.setdefault(vid, set()).add("기존 창작자")
 
     # 3. 검색어
-    after = (dt.datetime.combine(today - dt.timedelta(days=days), dt.time(), KST)
-             .astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    start = FIRST_DAY if wide else max(FIRST_DAY, today - dt.timedelta(days=days))
+    after = dt.datetime.combine(start, dt.time(), KST).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     terms = load_terms()
     for t in terms:
         r = api("search", {"part": "snippet", "q": t, "type": "video", "publishedAfter": after, "regionCode": "KR",
@@ -293,7 +341,17 @@ def find(key: str, today: dt.date, days: int) -> dict:
             out["unsure"].append(row)
     for k in out:
         out[k] = top_per_channel(sorted(out[k], key=lambda r: -r["views"]))
-    return {"today": today.isoformat(), "days": days, "terms": len(terms), "channels": len(watch_ch),
+    # 새 창작자: 그 채널의 6/23 이후 다른 곡(기준을 통과하는 것) 2곡까지
+    shown = {r["id"] for k in out for r in out[k]}
+    for cid in dict.fromkeys(r["channelId"] for r in out["new"] + out["unsure"]):
+        others = [x for x in channel_songs(cid, key, OTHER_PAGES, today)
+                  if not x["flags"] and x["id"] not in shown and x["id"] not in known_v][:PER_CHANNEL]
+        for r in out["new"] + out["unsure"]:
+            if r["channelId"] == cid:
+                r["others"] = others
+                break
+    return {"today": today.isoformat(), "days": days, "wide": wide, "start": start.isoformat(),
+            "terms": len(terms), "channels": len(watch_ch),
             "missing_channels": missing_ch, "looked": len(info), "dropped": dropped["규칙"], **out}
 
 
@@ -324,19 +382,24 @@ def line(r: dict, show_count: bool = True) -> str:
         bits.append("AI 표시: " + (", ".join(r["ai"]) if r["ai"] else "못 찾음"))
     if r.get("more"):
         bits.append(f"이 채널 후보 {r['more']}곡 더")
-    return "- " + " · ".join(bits) + f"\n  https://www.youtube.com/watch?v={r['id']}" + (
+    text = "- " + " · ".join(bits) + f"\n  https://www.youtube.com/watch?v={r['id']}" + (
         "" if r["known"] else f"\n  채널: {r['chlink']}")
+    for o in r.get("others", []):
+        text += f"\n  같은 채널의 다른 곡: 「{o['title']}」 · {o['day'].month}/{o['day'].day} 공개 · https://www.youtube.com/watch?v={o['id']}"
+    return text
 
 
 def compose(res: dict) -> dict:
     n = len(res["known"]) + len(res["new"]) + len(res["unsure"])
     day = dt.date.fromisoformat(res["today"])
     subject = f"[오르골 차트] 신곡 후보 {n}곡 ({day.month}/{day.day})"
-    parts = [f"지난 {res['days']}일 동안 검색어 {res['terms']}개로 찾은 영상과, 차트에 있는 창작자 {res['channels']}채널의 "
+    period = ("이번 달 첫 월요일이라 6/23 이후 전체를" if res.get("wide") else f"지난 {res['days']}일 동안 올라온 영상을")
+    parts = [f"{period} 검색어 {res['terms']}개로 찾고, 차트에 있는 창작자 {res['channels']}채널의 "
              f"최근 4주 업로드를 살펴봤습니다(기업 홍보곡 채널은 뺌). 조회수 {MIN_VIEWS:,}회 이상인 곡만 후보로 올렸고, 조회수순입니다."]
     secs = [
         ("차트에 있는 창작자의 새 곡", "", res["known"], True),
-        ("새 창작자 후보 (AI 표시 있음)", "채널의 다른 곡도 같은 기준(조회수 상위 2곡 + 최근 4주 신곡 1곡)으로 봐 주세요.\n",
+        ("새 창작자 후보 (AI 표시 있음)", "같은 채널의 다른 곡도 조회수순으로 2곡까지 붙였습니다. "
+         "기준(조회수 상위 2곡 + 최근 4주 신곡 1곡)으로 골라 주세요.\n",
          res["new"], True),
         ("AI 표시를 찾지 못한 곡 (직접 확인)", "", res["unsure"], True),
         ("지켜볼 곡: 차트에 있는 창작자의 새 곡, 아직 5천 회 미만", "", res["watch"], False),
@@ -445,46 +508,14 @@ def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
     for cid in dict.fromkeys(v["snippet"]["channelId"] for v in info.values()):
         if cid in corp_ch:
             continue
-        ups, token = [], None
-        for _ in range(6):
-            q = {"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": 50}
-            if token:
-                q["pageToken"] = token
-            r = api("playlistItems", q, key)
-            got = [(it["contentDetails"]["videoId"], kst_day(it["contentDetails"].get("videoPublishedAt", "")))
-                   for it in r.get("items", []) if it.get("contentDetails", {}).get("videoId")]
-            ups += [g for g, gd in got if gd and gd >= FIRST_DAY]
-            token = r.get("nextPageToken")
-            if not token or any(gd and gd < FIRST_DAY for _, gd in got):
-                break
-        det = videos(ups, key, "snippet,statistics,contentDetails")
-        rows = []
-        for uid, u in det.items():
-            usn = u.get("snippet", {})
-            ud = kst_day(usn.get("publishedAt", ""))
-            if not ud or ud < FIRST_DAY:
-                continue
-            t = unicodedata.normalize("NFKC", usn.get("title", ""))
-            usec = seconds(u.get("contentDetails", {}).get("duration", ""))
-            uv = int(u.get("statistics", {}).get("viewCount", 0) or 0)
-            flags = []
-            for rx, label in ((DROP_TITLE, "제외어"), (NOT_MUSIC, "노래 아님")):
-                m = rx.search(t)
-                if m:
-                    flags.append(f"{label} '{m.group(0)}'")
-            if not 61 <= usec <= 720:
-                flags.append("길이")
-            if uv < MIN_VIEWS:
-                flags.append("5천 미만")
-            if uid in in_chart:
-                flags.append("곡목록에 있음")
-            if ud >= since_new:
-                flags.append("최근 4주")
-            rows.append((uv, f"- {ud.month}/{ud.day} 「{usn.get('title', '')}」 {usec // 60}:{usec % 60:02d}"
-                             f"{' · ' + ', '.join(flags) if flags else ''}\n  https://www.youtube.com/watch?v={uid}"))
-        rows.sort(key=lambda x: -x[0])
+        rows = channel_songs(cid, key, 6, today, set(in_chart))
         name = chs.get(cid, {}).get("snippet", {}).get("title", cid)
-        out.append(f"## {name}: 6/23 이후 업로드 {len(rows)}개 (조회수순)\n" + "\n".join(x[1] for x in rows[:15]) + "\n")
+        body = []
+        for x in rows[:15]:
+            fl = x["flags"] + (["최근 4주"] if x["recent"] else [])
+            body.append(f"- {x['day'].month}/{x['day'].day} 「{x['title']}」 {x['sec'] // 60}:{x['sec'] % 60:02d}"
+                        f"{' · ' + ', '.join(fl) if fl else ''}\n  https://www.youtube.com/watch?v={x['id']}")
+        out.append(f"## {name}: 6/23 이후 업로드 {len(rows)}개 (조회수순)\n" + "\n".join(body) + "\n")
     return f"# 후보 누락 확인 ({today})\n\n" + "\n".join(out)
 
 
@@ -510,7 +541,8 @@ def send(key: str, to: str, msg: dict, idem: str) -> None:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="메일을 보내지 않고 build/candidates.md에만 씀")
-    ap.add_argument("--days", type=int, default=8, help="검색 기간(일). 기본 8")
+    ap.add_argument("--days", type=int, default=SEARCH_DAYS, help=f"검색 기간(일). 기본 {SEARCH_DAYS}")
+    ap.add_argument("--wide", action="store_true", help="6/23 이후 전체 검색 (매달 첫 월요일에는 저절로)")
     ap.add_argument("--explain", nargs="+", metavar="영상", help="이 영상들이 왜 후보에 없는지 확인 (메일 없음)")
     a = ap.parse_args(argv)
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
@@ -526,12 +558,13 @@ def main(argv=None) -> int:
         out.write_text(text, encoding="utf-8")
         print(f"{len(ids)}개를 확인해 build/explain.md에 썼습니다")
         return 0
-    res = find(key, today, a.days)
+    wide = a.wide or (today.weekday() == 0 and today.day <= 7)
+    res = find(key, today, a.days, wide)
     msg = compose(res)
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
     OUT_MD.write_text(f"제목: {msg['subject']}\n\n{msg['text']}", encoding="utf-8")
     # 공개 기록에는 개수만
-    print(f"살펴본 영상 {res['looked']}개 (규칙으로 뺀 것 {res['dropped']}개) → 후보 {msg['count']}곡"
+    print(("6/23 이후 전체 검색. " if wide else f"지난 {a.days}일 검색. ") + f"살펴본 영상 {res['looked']}개 (규칙으로 뺀 것 {res['dropped']}개) → 후보 {msg['count']}곡"
           f" (기존 창작자 {len(res['known'])}, 새 창작자 {len(res['new'])}, 확인 필요 {len(res['unsure'])}),"
           f" 지켜볼 곡 {len(res['watch'])}곡. 할당량: 일반 {Quota.units}, 검색 {Quota.searches}.")
     if a.dry_run:

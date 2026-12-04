@@ -2,13 +2,14 @@
 #
 # 매주 월요일 오전 10시 40분(한국 시간)에 YouTube API로 새 곡을 찾아 운영자에게 메일로 보낸다.
 # 차트에 자동으로 넣지 않는다. 메일을 보고 넣을 곡을 Claude에게 말하면 곡목록(data/songs.csv)에 넣는다.
-#   - 차트에 있는 창작자 채널의 최근 4주 업로드 + data/search_terms.txt 검색어로 지난 8일 업로드
+#   - 차트에 있는 창작자 채널의 최근 4주 업로드 + data/search_terms.txt 검색어로 지난 4주 업로드
+#   - 매달 첫 월요일에는 6/23 이후 전체 검색, 새 창작자는 그 채널의 다른 곡 2곡까지 같이
 #   - 뺄 곡·채널은 data/skip.csv
 # 배포하지 않으므로 네티파이 크레딧이 들지 않는다. 아무것도 커밋하지 않는다.
 # 메일과 Actions 기록에는 조회수 숫자를 남기지 않는다(YouTube API 정책).
 #
 # 필요한 깃허브 Secrets: YOUTUBE_API_KEY, RESEND_API_KEY. 받는 주소는 Variables의 REPORT_TO(없으면 hello@orgelchart.com)
-# 할당량: 일반 50단위 안팎 + 검색 20번 안팎(하루 몫 안에서 넉넉함)
+# 할당량: 일반 50~200단위 + 검색 20번 안팎(하루 몫 안에서 넉넉함)
 
 name: 신곡 후보 찾기
 
@@ -24,7 +25,7 @@ on:
       days:
         description: "검색 기간(일)"
         required: false
-        default: "8"
+        default: "28"
 
 permissions:
   contents: read
