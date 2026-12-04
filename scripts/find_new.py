@@ -14,7 +14,7 @@
   - 2026-06-23 이후 공개, 기존 창작자 곡은 최근 8주 안에 공개된 것만
   - 이미 곡목록(data/songs.csv)에 있거나 data/skip.csv에 있는 영상·채널은 뺌
   - 제목으로 보아 커버·모음·메들리·반복재생·노래방·티저·쇼츠는 뺌. 1분 이하·12분 넘는 영상도 뺌
-  - 한국어 곡만 (제목·설명에 한글이 있거나 영상 언어가 한국어)
+  - 한국어 곡만 (제목·설명에 한글이 있거나 영상 언어가 한국어). 창작자 국적은 따지지 않는다(12/5 결정)
   - 노래만: 유튜브 음악 카테고리(10)이거나 제목에 MV·OST·가사 같은 표시. 뉴스·드라마 회차·예고편·브리핑은 뺌
   - 기업 홍보곡(corp=y) 채널은 새 업로드를 보지 않음(삼성증권처럼 노래가 아닌 영상이 대부분)
   - 기존 창작자는 최근 4주 안에 올린 곡만(곡 고르는 기준 '최근 4주 신곡 1곡')
@@ -273,7 +273,6 @@ def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
                 corp_ch.add(cid)
     known_ch = set(ch_count)
     watch_ch = known_ch - corp_ch - skip["channel"]
-    known_names = {n for s in songs for n in (s["creator"], s["artist"]) if n and len(n) >= 3 and s.get("kind") != "corp"}
 
     # 2. 기존 채널의 최근 업로드
     since_new = today - dt.timedelta(days=KNOWN_DAYS)
@@ -322,8 +321,9 @@ def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
         if cname.rstrip().endswith("- Topic"):
             dropped["규칙"] += 1
             continue
-        other_ch = cid not in known_ch and any(n in cname for n in known_names)
-        known = cid in known_ch or other_ch
+        # 채널 이름이 차트 창작자 이름을 품어도 같은 창작자로 묶지 않는다(조선힙합 Official은 조선힙합과 다른 창작자, 12/5)
+        other_ch = False
+        known = cid in known_ch
         strong = bool(MUSIC_STRONG.search(title))
         # 기존 창작자는 채널을 믿고, 검색으로 찾은 영상은 음악 카테고리이거나 MV·OST 같은 강한 표시가 있어야 함
         musical = known or strong or sn.get("categoryId") == "10"
