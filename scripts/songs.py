@@ -15,6 +15,8 @@ YouTube API로 받은 조회수는 30일 넘게 저장할 수 없어서, 매일 
   corp      기업 홍보곡이면 y (순위 없이 '–')
   op        운영자 참여 곡이면 y (순위 없이 '–')
   suno      수노 버전(아는 경우, 기록용). v6-mini(무료 플랜)는 받지 않는다
+  music     음원 주소(멜론·지니·스포티파이 등). 투고 양식의 '음원 주소'를 그대로 넣는다.
+            투고곡(sub=y)에만 '음원 듣기' 버튼으로 보인다. 운영자가 찾은 곡에는 넣지 않는다 (2026-12-04)
   note      운영자 메모 (화면에 나오지 않음)
 """
 
@@ -27,10 +29,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SONGS_CSV = ROOT / "data" / "songs.csv"
-FIELDS = ["id", "url", "title", "artist", "creator", "released", "added", "sub", "corp", "op", "suno", "note"]
+FIELDS = ["id", "url", "title", "artist", "creator", "released", "added", "sub", "corp", "op", "suno", "music", "note"]
 YT = re.compile(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/)|youtu\.be/)([\w-]{11})")
 DAY = re.compile(r"^\d{4}-\d\d-\d\d$")
 YES = {"y", "yes", "true", "1", "예", "o"}
+HTTPS = re.compile(r"^https://[^\s<>\"']+$", re.I)
 
 
 def video_id(url: str) -> str | None:
@@ -84,6 +87,8 @@ def load(path: Path = SONGS_CSV) -> list[dict]:
             errs.append(f"{where}: 올린 날(added)이 YYYY-MM-DD가 아닙니다")
         if str(r.get("suno", "")).lower() == "v6-mini":
             errs.append(f"{where}: v6-mini(무료 플랜) 곡은 받지 않습니다")
+        if r.get("music") and not HTTPS.match(r["music"]):
+            errs.append(f"{where}: 음원 주소(music)는 https://로 시작하는 주소여야 합니다 ({r['music']!r})")
         if yes(r.get("corp")) and yes(r.get("op")):
             errs.append(f"{where}: 기업 홍보곡과 운영자 참여를 함께 켤 수 없습니다")
         songs.append({
@@ -98,6 +103,7 @@ def load(path: Path = SONGS_CSV) -> list[dict]:
             "sub": yes(r.get("sub")),
             "kind": "op" if yes(r.get("op")) else "corp" if yes(r.get("corp")) else None,
             "suno": r.get("suno", "").lower(),
+            "music": r.get("music", ""),
         })
     if errs:
         raise ValueError("songs.csv에 문제가 있습니다:\n - " + "\n - ".join(errs))

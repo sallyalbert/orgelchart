@@ -60,6 +60,7 @@ h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0}
 .btn.solid:hover{background:color-mix(in srgb,var(--ink) 85%,var(--bg))}
 .btn.red{background:var(--red);border-color:var(--red);color:#fff}
 .btn:disabled{opacity:.5;cursor:default}
+.btn .pf{font-weight:500;opacity:.75}
 .top .btn{border-color:#fff;color:#fff}
 .top .btn:hover{background:rgba(255,255,255,.14)}
 .top .btn.sm{min-height:40px;padding:0 14px;font-size:14px}

@@ -38,6 +38,26 @@ export function youtube(u) {
   return "";
 }
 
+// 음원 주소는 메일에 주소를 그대로 넣지 않고 어느 플랫폼인지만 적는다(유튜브 링크와 같은 이유)
+const MUSIC = [
+  [/(^|\.)melon\.com$/, "멜론"], [/(^|\.)genie\.co\.kr$/, "지니"], [/(^|\.)spotify\.(com|link)$|^spoti\.fi$/, "스포티파이"],
+  [/(^|\.)bugs\.co\.kr$/, "벅스"], [/(^|\.)(music-flo\.com|flomuz\.io)$/, "플로"], [/^vibe\.naver\.com$/, "바이브"],
+  [/^music\.apple\.com$/, "애플 뮤직"], [/^music\.youtube\.com$/, "유튜브 뮤직"], [/^kko\.(to|kakao\.com)$/, "카카오 공유"],
+];
+export function musicName(u) {
+  const s = clean(u, 300);
+  if (!s) return "";
+  try {
+    const url = new URL(s);
+    if (url.protocol !== "https:") return "받음";
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    const hit = MUSIC.find(([re]) => re.test(host));
+    return hit ? `${hit[1]} 주소 받음` : "받음";
+  } catch {
+    return "받음";
+  }
+}
+
 export function compose(data) {
   const title = clean(data.song_title) || "(곡명 없음)";
   const artist = clean(data.artist, 60);
@@ -51,6 +71,7 @@ export function compose(data) {
     ["곡명", title],
     ["아티스트", artist],
     ["유튜브 링크", link],
+    ["음원 주소", musicName(data.music_url)],
     ["발매일", date],
     ["커버", cover],
   ].filter(([, v]) => v);
