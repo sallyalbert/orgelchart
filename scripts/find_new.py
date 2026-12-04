@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""신곡 후보 찾기 (오르골 차트, 2026-12-05)
+
+매주 월요일 YouTube API로 차트에 넣을 만한 새 곡을 찾아 운영자에게 메일로 보낸다.
+차트에 자동으로 넣지는 않는다. AI가 불렀는지, 커버인지 같은 판단은 운영자가 한다.
+
+찾는 곳
+  1. 이미 차트에 있는 창작자 채널의 새 업로드 (채널마다 업로드 목록 1번, 할당량 1)
+  2. data/search_terms.txt의 검색어로 최근 며칠 안에 올라온 영상 (검색 1번에 검색 몫 1)
+
+거르는 기준 (오르골차트_정리.md '수록 기준'·'곡 찾는 방법')
+  - 2026-06-23 이후 공개, 기존 창작자 곡은 최근 8주 안에 공개된 것만
+  - 이미 곡목록(data/songs.csv)에 있거나 data/skip.csv에 있는 영상·채널은 뺌
+  - 제목으로 보아 커버·모음·메들리·반복재생·노래방·티저·쇼츠는 뺌. 1분 이하·12분 넘는 영상도 뺌
+  - 한국어 곡만 (제목·설명에 한글이 있거나 영상 언어가 한국어)
+  - 조회수 5,000회 이상이면 '후보', 기존 창작자 곡인데 아직 못 미치면 '지켜볼 곡'
+  - AI 표시: 유튜브 'AI로 제작'(status.containsSyntheticMedia), 제목·설명·태그·채널 소개의 AI·수노 표기
+
+메일에는 조회수 숫자를 넣지 않는다(YouTube API 정책: 받은 통계를 30일 넘게 보관하지 않음. 메일함은 오래 남는다).
+깃허브 Actions 기록(공개 저장소라 누구나 봄)에는 개수만 남긴다.
+
+  python3 scripts/find_new.py                    찾아서 메일 보내기 (YOUTUBE_API_KEY, RESEND_API_KEY)
+  python3 scripts/find_new.py --dry-run          보내지 않고 build/candidates.md에만 쓰기
+  python3 scripts/find_new.py --days 14          검색 기간(기본 8일)
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime as dt
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import songs as S  # noqa: E402
+
+API = "https://www.googleapis.com/youtube/v3/"
+KST = dt.timezone(dt.timedelta(hours=9))
+FIRST_DAY = dt.date(2026, 6, 23)          # 이 날 이후 처음 공개된 곡만
+NEW_WEEKS = 8                             # 신곡 차트와 같은 8주
+MIN_VIEWS = 5000                          # 운영자가 올리는 곡의 조회수 기준
+TERMS = S.ROOT / "data" / "search_terms.txt"
+SKIP = S.ROOT / "data" / "skip.csv"
+OUT_MD = S.ROOT / "build" / "candidates.md"
+FROM = "오르골 차트 <hello@orgelchart.com>"
+DEFAULT_TO = "hello@orgelchart.com"
+
+DROP_TITLE = re.compile(
+    r"cover|커버|원곡|모음|메들리|medley|반복\s*재생|무한\s*반복|1\s*시간|버전|\bver\.|\d+\s*hours?|playlist|플레이리스트|노래방|"
+    r"\bMR\b|\binst\b|instrumental|teaser|티저|#shorts|\bshorts\b|비하인드|behind|메이킹|making film|"
+    r"\(live\)|\[live\]|라이브|full album|앨범 전곡|전곡 듣기|광고|\bCF\b|\bTVC\b", re.I)
+AI_TEXT = re.compile(r"(?<![a-z])ai(?![a-z])|에이아이|인공지능|suno|수노|udio|유디오|생성형|ai로 제작|ai노래|ai음악|ai 음악",
+                     re.I)
+HANGUL = re.compile(r"[가-힣]")
+
+
+# ---------------------------------------------------------------- API
+
+class Quota:
+    units = 0
+    searches = 0
+
+
+def api(endpoint: str, params: dict, key: str) -> dict:
+    q = urllib.parse.urlencode({**params, "key": key})
+    req = urllib.request.Request(f"{API}{endpoint}?{q}", headers={"Accept": "application/json"})
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                if endpoint == "search":
+                    Quota.searches += 1
+                else:
+                    Quota.units += 1
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", "replace")
+            try:
+                err = json.loads(body).get("error", {})
+                reason = ",".join(x.get("reason", "") for x in err.get("errors", [])) or err.get("status", "")
+            except ValueError:
+                reason = body[:120]
+            if e.code == 404 or reason in ("playlistNotFound", "channelNotFound"):
+                return {"items": [], "_missing": True}
+            if e.code == 403 and "quota" in reason.lower():
+                raise SystemExit(f"멈춤: YouTube API 할당량이 다 찼습니다 ({endpoint}, {reason})")
+            if e.code < 500 and e.code != 429:
+                raise SystemExit(f"멈춤: YouTube API 오류 {e.code} {reason} ({endpoint})")
+        except urllib.error.URLError:
+            pass
+        time.sleep(3 * (attempt + 1))
+    raise SystemExit(f"멈춤: YouTube API에 여러 번 연결하지 못했습니다 ({endpoint})")
+
+
+def videos(ids: list[str], key: str, parts: str) -> dict[str, dict]:
+    out = {}
+    ids = list(dict.fromkeys(ids))
+    for i in range(0, len(ids), 50):
+        r = api("videos", {"part": parts, "id": ",".join(ids[i:i + 50]), "maxResults": 50}, key)
+        for it in r.get("items", []):
+            out[it["id"]] = it
+    return out
+
+
+def channels(ids: list[str], key: str) -> dict[str, dict]:
+    out = {}
+    ids = list(dict.fromkeys(ids))
+    for i in range(0, len(ids), 50):
+        r = api("channels", {"part": "snippet", "id": ",".join(ids[i:i + 50]), "maxResults": 50}, key)
+        for it in r.get("items", []):
+            out[it["id"]] = it
+    return out
+
+
+# ---------------------------------------------------------------- 보조
+
+def kst_day(iso: str) -> dt.date | None:
+    try:
+        return dt.datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(KST).date()
+    except (ValueError, AttributeError):
+        return None
+
+
+def seconds(iso: str) -> int:
+    m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
+    if not m:
+        return 0
+    d, h, mi, s = (int(x or 0) for x in m.groups())
+    return d * 86400 + h * 3600 + mi * 60 + s
+
+
+def load_terms(path: Path = TERMS) -> list[str]:
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        t = line.split("#", 1)[0].strip()
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def load_skip(path: Path = SKIP) -> dict[str, set]:
+    sk = {"video": set(), "channel": set(), "name": set()}
+    if not path.exists():
+        return sk
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            k = (r.get("kind") or "").strip().lower()
+            v = (r.get("id") or "").strip()
+            if k in sk and v:
+                sk[k].add(v.lower() if k == "name" else v)
+    return sk
+
+
+def ai_signs(v: dict, ch: dict | None) -> list[str]:
+    sn, st = v.get("snippet", {}), v.get("status", {})
+    signs = []
+    if st.get("containsSyntheticMedia") is True:
+        signs.append("유튜브 'AI로 제작' 표시")
+    if AI_TEXT.search(sn.get("title", "")):
+        signs.append("제목")
+    if AI_TEXT.search(sn.get("description", "")):
+        signs.append("설명란")
+    if any(AI_TEXT.search(t) for t in sn.get("tags", []) or []):
+        signs.append("태그")
+    if ch and AI_TEXT.search(ch.get("snippet", {}).get("description", "")):
+        signs.append("채널 소개")
+    return signs
+
+
+def channel_link(ch: dict | None, cid: str) -> str:
+    h = (ch or {}).get("snippet", {}).get("customUrl", "")
+    return f"https://www.youtube.com/{h}" if h.startswith("@") else f"https://www.youtube.com/channel/{cid}"
+
+
+# ---------------------------------------------------------------- 찾기
+
+def find(key: str, today: dt.date, days: int) -> dict:
+    songs = S.load()
+    skip = load_skip()
+    known_v = {s["video"] for s in songs if s["video"]} | skip["video"]
+
+    # 1. 차트에 있는 곡의 채널
+    meta = videos([s["video"] for s in songs if s["video"]], key, "snippet")
+    ch_count: dict[str, int] = {}
+    ch_name: dict[str, str] = {}
+    for s in songs:
+        cid = meta.get(s["video"], {}).get("snippet", {}).get("channelId")
+        if cid:
+            ch_count[cid] = ch_count.get(cid, 0) + 1
+            ch_name[cid] = s["creator"] or s["artist"]
+    known_ch = set(ch_count)
+
+    # 2. 기존 채널의 최근 업로드
+    since_new = today - dt.timedelta(weeks=NEW_WEEKS)
+    pool: dict[str, set] = {}             # 영상 ID → 찾은 경로
+    missing_ch = []
+    for cid in sorted(known_ch):
+        r = api("playlistItems", {"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": 25}, key)
+        if r.get("_missing"):
+            missing_ch.append(ch_name.get(cid, cid))
+            continue
+        for it in r.get("items", []):
+            cd = it.get("contentDetails", {})
+            d = kst_day(cd.get("videoPublishedAt", ""))
+            vid = cd.get("videoId")
+            if vid and d and d >= max(since_new, FIRST_DAY) and vid not in known_v:
+                pool.setdefault(vid, set()).add("기존 창작자")
+
+    # 3. 검색어
+    after = (dt.datetime.combine(today - dt.timedelta(days=days), dt.time(), KST)
+             .astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    terms = load_terms()
+    for t in terms:
+        r = api("search", {"part": "snippet", "q": t, "type": "video", "publishedAfter": after, "regionCode": "KR",
+                           "relevanceLanguage": "ko", "order": "viewCount", "maxResults": 50}, key)
+        for it in r.get("items", []):
+            vid = it.get("id", {}).get("videoId")
+            if vid and vid not in known_v:
+                pool.setdefault(vid, set()).add(f"검색 '{t}'")
+
+    # 4. 자세히 보고 거르기
+    info = videos(list(pool), key, "snippet,statistics,status,contentDetails")
+    chs = channels([v["snippet"]["channelId"] for v in info.values() if v["snippet"].get("channelId") not in known_ch], key)
+    out = {"known": [], "new": [], "unsure": [], "watch": []}
+    dropped = {"규칙": 0}
+    for vid, v in info.items():
+        sn, cd = v.get("snippet", {}), v.get("contentDetails", {})
+        cid = sn.get("channelId", "")
+        ch = chs.get(cid)
+        cname = sn.get("channelTitle", "")
+        d = kst_day(sn.get("publishedAt", ""))
+        views = int(v.get("statistics", {}).get("viewCount", 0) or 0)
+        text = sn.get("title", "") + "\n" + sn.get("description", "")
+        lang = (sn.get("defaultAudioLanguage") or sn.get("defaultLanguage") or "").lower()
+        sec = seconds(cd.get("duration", ""))
+        if (cid in skip["channel"] or cname.lower() in skip["name"] or not d or d < FIRST_DAY
+                or DROP_TITLE.search(sn.get("title", "")) or not 61 <= sec <= 720
+                or not (HANGUL.search(text) or lang.startswith("ko"))
+                or sn.get("liveBroadcastContent", "none") != "none"):
+            dropped["규칙"] += 1
+            continue
+        known = cid in known_ch
+        row = {"id": vid, "title": sn.get("title", "").strip(), "channel": cname, "channelId": cid, "day": d.isoformat(),
+               "views": views, "ai": ai_signs(v, ch), "how": sorted(pool[vid]), "already": ch_count.get(cid, 0),
+               "known": known, "chlink": channel_link(ch, cid),
+               "synthetic": v.get("status", {}).get("containsSyntheticMedia")}
+        if views < MIN_VIEWS:
+            if known:
+                out["watch"].append(row)
+            continue
+        if known:
+            out["known"].append(row)
+        elif row["ai"]:
+            out["new"].append(row)
+        else:
+            out["unsure"].append(row)
+    for k in out:
+        out[k].sort(key=lambda r: -r["views"])
+    synth = [v.get("status", {}).get("containsSyntheticMedia") for v in info.values()]
+    return {"today": today.isoformat(), "days": days, "terms": len(terms), "channels": len(known_ch),
+            "missing_channels": missing_ch, "looked": len(info), "dropped": dropped["규칙"], **out,
+            "synthetic_seen": {"true": synth.count(True), "false": synth.count(False), "none": synth.count(None)}}
+
+
+# ---------------------------------------------------------------- 글
+
+def line(r: dict, show_count: bool = True) -> str:
+    d = dt.date.fromisoformat(r["day"])
+    bits = [f"「{r['title']}」 · {r['channel']} · {d.month}/{d.day} 공개"]
+    if show_count:
+        bits.append(f"이미 차트에 {r['already']}곡" if r["known"] else "차트에 없는 채널")
+    bits.append("AI 표시: " + (", ".join(r["ai"]) if r["ai"] else "못 찾음"))
+    return "- " + " · ".join(bits) + f"\n  https://www.youtube.com/watch?v={r['id']}" + (
+        "" if r["known"] else f"\n  채널: {r['chlink']}")
+
+
+def compose(res: dict) -> dict:
+    n = len(res["known"]) + len(res["new"]) + len(res["unsure"])
+    day = dt.date.fromisoformat(res["today"])
+    subject = f"[오르골 차트] 신곡 후보 {n}곡 ({day.month}/{day.day})"
+    parts = [f"지난 {res['days']}일 동안 검색어 {res['terms']}개로 찾은 영상과, 차트에 있는 창작자 {res['channels']}채널의 "
+             f"최근 {NEW_WEEKS}주 업로드를 살펴봤습니다. 조회수 {MIN_VIEWS:,}회 이상인 곡만 후보로 올렸고, 조회수순입니다."]
+    secs = [
+        ("차트에 있는 창작자의 새 곡", "", res["known"], True),
+        ("새 창작자 후보 (AI 표시 있음)", "채널의 다른 곡도 같은 기준(조회수 상위 2곡 + 최근 4주 신곡 1곡)으로 봐 주세요.\n",
+         res["new"], True),
+        ("AI 표시를 찾지 못한 곡 (직접 확인)", "", res["unsure"], True),
+        ("지켜볼 곡: 차트에 있는 창작자의 새 곡, 아직 5천 회 미만", "", res["watch"], False),
+    ]
+    k = 0
+    for title, lead, rows, cnt in secs:
+        if rows:
+            k += 1
+            parts.append(f"── {k}. {title} ──\n{lead}" + "\n".join(line(r, show_count=cnt) for r in rows))
+    if not n and not res["watch"]:
+        parts.append("이번 주에는 새 후보가 없습니다.")
+    parts.append("확인할 것: 사람이 부른 곡이 아닌지(AI 아이돌·AI 가수), 커버·다른 언어 버전이 아닌지, "
+                 "수노 무료 플랜(v6-mini) 곡이 아닌지, 창작자별 곡 수(12월까지 3곡).")
+    parts.append("넣을 곡은 Claude에게 '이 곡 추가해 줘'라고 하시면 됩니다. 앞으로 보지 않을 곡이나 채널은 알려 주시면 "
+                 "data/skip.csv에 넣어 다음부터 목록에서 뺍니다. 검색어는 data/search_terms.txt에서 바꿉니다.")
+    if res["missing_channels"]:
+        parts.append("업로드 목록을 읽지 못한 채널: " + ", ".join(res["missing_channels"]))
+    parts.append("조회수 숫자는 YouTube API 정책 때문에 넣지 않았습니다. "
+                 "이 메일은 깃허브 Actions가 매주 월요일 오전에 자동으로 보냅니다.")
+    return {"subject": subject, "text": "\n\n".join(parts) + "\n", "count": n}
+
+
+def send(key: str, to: str, msg: dict, idem: str) -> None:
+    body = json.dumps({"from": FROM, "to": [to], "subject": msg["subject"], "text": msg["text"]}).encode("utf-8")
+    req = urllib.request.Request("https://api.resend.com/emails", data=body, method="POST", headers={
+        "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+        "User-Agent": "orgelchart-candidates/1", "Idempotency-Key": idem})
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                print(f"신곡 후보 메일을 보냈습니다 ({r.status})")
+                return
+        except urllib.error.HTTPError as e:
+            if e.code < 500 and e.code != 429:
+                raise SystemExit(f"신곡 후보 메일 실패: {e.code} {e.read().decode('utf-8', 'replace')[:300]}")
+        except urllib.error.URLError:
+            pass
+        time.sleep(5 * (attempt + 1))
+    raise SystemExit("신곡 후보 메일 실패: 여러 번 시도했지만 보내지 못했습니다")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--dry-run", action="store_true", help="메일을 보내지 않고 build/candidates.md에만 씀")
+    ap.add_argument("--days", type=int, default=8, help="검색 기간(일). 기본 8")
+    a = ap.parse_args(argv)
+    key = os.environ.get("YOUTUBE_API_KEY", "").strip()
+    if not key:
+        print("멈춤: YOUTUBE_API_KEY가 없습니다")
+        return 2
+    today = dt.datetime.now(KST).date()
+    res = find(key, today, a.days)
+    msg = compose(res)
+    OUT_MD.parent.mkdir(parents=True, exist_ok=True)
+    OUT_MD.write_text(f"제목: {msg['subject']}\n\n{msg['text']}", encoding="utf-8")
+    # 공개 기록에는 개수만
+    print(f"살펴본 영상 {res['looked']}개 (규칙으로 뺀 것 {res['dropped']}개) → 후보 {msg['count']}곡"
+          f" (기존 창작자 {len(res['known'])}, 새 창작자 {len(res['new'])}, 확인 필요 {len(res['unsure'])}),"
+          f" 지켜볼 곡 {len(res['watch'])}곡. 할당량: 일반 {Quota.units}, 검색 {Quota.searches}.")
+    print(f"'AI로 제작' 값: true {res['synthetic_seen']['true']}, false {res['synthetic_seen']['false']},"
+          f" 없음 {res['synthetic_seen']['none']}")
+    if a.dry_run:
+        print("시험 실행이라 메일은 보내지 않았습니다")
+        return 0
+    rkey = os.environ.get("RESEND_API_KEY", "").strip()
+    if not rkey:
+        print("::warning::RESEND_API_KEY가 없어 신곡 후보 메일을 보내지 않았습니다")
+        return 0
+    to = os.environ.get("REPORT_TO", "").strip() or DEFAULT_TO
+    send(rkey, to, msg, f"candidates-{res['today']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
