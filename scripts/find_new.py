@@ -39,6 +39,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -62,17 +63,15 @@ DEFAULT_TO = "hello@orgelchart.com"
 DROP_TITLE = re.compile(
     r"cover|커버|원곡|모음|메들리|medley|반복\s*재생|무한\s*반복|1\s*시간|버전|\bver\.|\d+\s*hours?|playlist|플레이리스트|노래방|"
     r"\bMR\b|\binst\b|instrumental|teaser|티저|#shorts|\bshorts\b|비하인드|behind|메이킹|making film|"
-    r"\(live\)|\[live\]|라이브|full album|앨범 전곡|전곡 듣기|광고|\bCF\b|\bTVC\b|쇼츠|외\s*\d+\s*곡|\d+\s*곡\s*연속", re.I)
+    r"\(live\)|\[live\]|live\s*clip|live\s*ver|라이브|full album|앨범 전곡|전곡 듣기|광고|\bCF\b|\bTVC\b|쇼츠|외\s*\d+\s*곡|\d+\s*곡\s*연속", re.I)
 # 노래 영상이라는 강한 표시
 MUSIC_STRONG = re.compile(r"\bM/?V\b|뮤직\s*비디오|music\s*video|\bOST\b|O\.S\.T|official\s*audio|lyric|리릭|visuali[sz]er|"
                           r"비주얼라이저|\(prod\.|\bprod\.\s", re.I)
-# 노래일 수도 있다는 약한 표시
-MUSIC_WEAK = re.compile(r"♬|🎵|🎶|🎧|노래|가사|음원|\bsong\b|single|싱글|앨범|album|\baudio\b|track|트랙", re.I)
 # 노래가 아닌 영상: 늘 뺌
 NOT_MUSIC = re.compile(r"뉴스|news|기자|브리핑|briefing|예고|trailer|코멘터리|commentary|하이라이트|highlight|통합본|몰아보기|"
                        r"asmr|what'?s in my bag|prologue|프롤로그|performance film|퍼포먼스 필름|챌린지|challenge|리액션|reaction|"
                        r"인터뷰|interview|브이로그|v-?log|강의|강좌|tutorial|만드는\s*법|하는\s*법|리뷰|review|연금|증시|투자|"
-                       r"\[이슈\]|풀영화|full movie", re.I)
+                       r"\[이슈\]|풀영화|full movie|반응|정산|수익|꿀팁|사용법|만드는\s*방법|1위\s*해버", re.I)
 # 드라마 회차일 수 있는 영상: MV·OST 같은 강한 표시가 없으면 뺌
 MAYBE_DRAMA = re.compile(r"\bEP\.?\s*\d|에피소드|episode|\d+\s*화(?![가-힣])|드라마|drama|숏드|side story|영화", re.I)
 KANA = re.compile(r"[\u3040-\u30ff]")
@@ -263,10 +262,11 @@ def find(key: str, today: dt.date, days: int) -> dict:
         text = sn.get("title", "") + "\n" + sn.get("description", "")
         lang = (sn.get("defaultAudioLanguage") or sn.get("defaultLanguage") or "").lower()
         sec = seconds(cd.get("duration", ""))
-        title = sn.get("title", "")
+        title = unicodedata.normalize("NFKC", sn.get("title", ""))   # 𝙋𝙡𝙖𝙮𝙡𝙞𝙨𝙩 같은 꾸민 글자도 Playlist로 읽게
         known = cid in known_ch
         strong = bool(MUSIC_STRONG.search(title))
-        musical = strong or sn.get("categoryId") == "10" or bool(MUSIC_WEAK.search(title))
+        # 기존 창작자는 채널을 믿고, 검색으로 찾은 영상은 음악 카테고리이거나 MV·OST 같은 강한 표시가 있어야 함
+        musical = known or strong or sn.get("categoryId") == "10"
         korean = lang.startswith("ko") or bool(HANGUL.search(title)) or (known and not KANA.search(title))
         if (cid in skip["channel"] or cid in corp_ch or cname.lower() in skip["name"] or not d or d < FIRST_DAY
                 or (known and d < since_new)
