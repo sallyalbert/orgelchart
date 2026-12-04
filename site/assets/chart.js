@@ -21,7 +21,15 @@ const when = iso => {
 const exLabel = k => k === "op" ? "운영자 참여 앨범" : k === "corp" ? "기업 홍보곡" : "";
 const exShort = k => k === "op" ? "운영자<br>참여" : k === "corp" ? "기업<br>홍보곡" : "";
 const newTag = r => r.isNew ? '<span class="chg new" title="최근 7일 안에 차트에 새로 진입한 곡">NEW</span>' : "";
-const listen = s => { const u = okUrl(s.url); return u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(s.title)} 유튜브에서 듣기">듣기</a>` : ""; };
+const ytBtn = s => { const u = okUrl(s.url); return u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(s.title)} 유튜브에서 보기">유튜브 보기</a>` : ""; };
+/* 음원 듣기: 투고 때 받은 음원 주소가 있는 곡에만 (2026-12-04). 글자는 build_charts.py가 정한 '음원 듣기 · 멜론' */
+const musicBtn = s => {
+  const m = s.music, u = m && okUrl(m.url);
+  if (!u || !/^https:/i.test(u)) return "";
+  const [main, plat] = String(m.label || "음원 듣기").split(" · ");
+  return `<a class="btn mu" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(s.title)} ${esc(main)}${plat ? `, ${esc(plat)}` : ""}">${esc(main)}${plat ? `<span class="pf">· ${esc(plat)}</span>` : ""}</a>`;
+};
+const listen = s => ytBtn(s) + musicBtn(s);
 const views = r => `<b>${num(r.views)}회</b><small>${md(r.released)} 발매</small>`;
 const rkCell = r => `<div class="rk">${r.rank == null ? (r.kind ? `<span class="exk ${r.kind}" aria-label="${esc(exLabel(r.kind))}, 순위 없음">${exShort(r.kind)}</span>` : '<span class="n" aria-label="순위 없음">–</span>') : `<span class="n" aria-label="${r.rank}위">${r.rank}</span>`}${newTag(r)}</div>`;
 const songRow = r => `<li class="r">${rkCell(r)}${disc(r, "mini")}<div class="info"><b class="t">${esc(r.title)}</b><span class="a">${esc(r.artist)}</span></div><div class="end"><span class="sc" aria-label="유튜브 조회수 ${num(r.views)}회">${views(r)}</span>${listen(r)}</div></li>`;

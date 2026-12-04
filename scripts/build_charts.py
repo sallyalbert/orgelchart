@@ -24,6 +24,7 @@
   운영자가 찾은 곡은 조회수 5,000회 이상(투고곡은 제한 없음). 미달이면 화면에서 숨김 (수노 v6 예외는 2026-12-04에 없앰)
   매일 오전 10시 갱신, 매주 월요일 오전 10시 기준 신곡 차트 1위를 그 전주(월~일)의 신곡 1위로 기록
   1위 기록과 배지는 정식 운영(2027-01-04 주)부터. 시범 주에는 기록하지 않음
+  투고곡(sub=y)에 음원 주소(music)가 있으면 '음원 듣기 · 플랫폼' 버튼을 붙인다 (2026-12-04)
 
   python3 scripts/build_charts.py
   python3 scripts/build_charts.py --now 2027-01-11T10:05   시험용 시각(한국 시간)
@@ -42,6 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import songs as S  # noqa: E402
+import music_links as ML  # noqa: E402
 
 ROOT = S.ROOT
 VIEWS = ROOT / "build" / "views.json"
@@ -143,6 +145,8 @@ def build(songs: list[dict], views: dict, today: dt.date) -> tuple[list, list, l
             "url": s["url"], "kind": s["kind"], "views": n, "released": s["released"],
             "isNew": bool(s["added"]) and s["added"] > add(t, -7),
             "sub": s["sub"], "video": s["video"],
+            # 음원 듣기 버튼은 투고곡에만 (운영자가 찾은 곡은 music 칸이 있어도 쓰지 않는다)
+            "music": {"url": s["music"], "label": ML.label(s["music"])} if s["sub"] and s["music"] else None,
         })
     all_rows = ranked(base, CAP_ALL)
     new_from = add(t, -(NEW_DAYS - 1))
@@ -151,7 +155,10 @@ def build(songs: list[dict], views: dict, today: dt.date) -> tuple[list, list, l
 
 
 def public(r: dict) -> dict:
-    return {k: r[k] for k in ("id", "title", "artist", "creator", "url", "kind", "rank", "views", "released", "isNew")}
+    o = {k: r[k] for k in ("id", "title", "artist", "creator", "url", "kind", "rank", "views", "released", "isNew")}
+    if r.get("music"):
+        o["music"] = r["music"]
+    return o
 
 
 # ---------------------------------------------------------------- 월요일 발표
@@ -269,12 +276,17 @@ def main(argv=None) -> int:
     # 보고
     lines = [f"## 오르골 차트 {today.isoformat()} ({'시범' if chart['pilot'] else '정식'})",
              f"조회수 기준 {chart['asOf']} ({chart['source']}), 곡 {len(songs)}곡",
-             f"신곡 차트 {len(new_rows)}곡 · 누적 차트 {len(all_rows)}곡", "", "### 신곡 차트 (발매 8주 이내)"]
+             f"신곡 차트 {len(new_rows)}곡 · 누적 차트 {len(all_rows)}곡",
+             f"음원 듣기 버튼 {len({r['id'] for r in all_rows + new_rows if r.get('music')})}곡 (투고곡만)",
+             "", "### 신곡 차트 (발매 8주 이내)"]
     lines += [f"{r['rank'] or '–'}. {r['title']} · {r['artist']} — {r['views']:,}회" for r in new_rows[:5]]
     lines += ["", "### 누적 차트"]
     lines += [f"{r['rank'] or '–'}. {r['title']} · {r['artist']} — {r['views']:,}회" for r in all_rows[:5]]
     if hidden:
         lines += ["", "### 5,000회 미만이라 숨긴 곡 (운영자 선정곡)"] + [f"- {s['title']} · {s['artist']} ({s['views']:,}회)" for s in hidden]
+    unused = [s for s in songs if s["music"] and not s["sub"]]
+    if unused:
+        lines += ["", "### 음원 주소가 있지만 투고곡이 아니라 버튼을 보이지 않는 곡"] + [f"- {s['title']} · {s['artist']}" for s in unused]
     if gone:
         lines += ["", "### 조회수를 받지 못해 뺀 곡 (지웠거나 비공개일 수 있음)"] + [f"- {s['title']} · {s['artist']} {s['url']}" for s in gone]
     if ann:

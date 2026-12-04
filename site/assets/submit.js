@@ -82,6 +82,7 @@ form.addEventListener("submit", async e => {
   else if (d < CUTOFF) errs.push([date, "2026년 6월 23일 이후 처음 공개된 곡만 받습니다."]);
   else if (d > today()) errs.push([date, "발매일이 오늘보다 뒤입니다. 공개된 뒤에 투고해 주세요."]);
   if (v("#f-suno") && !HTTP.test(v("#f-suno"))) errs.push([$("#f-suno"), "수노 곡 링크는 https:// 로 시작해야 합니다."]);
+  if (v("#f-music") && !/^https:\/\/\S+$/i.test(v("#f-music"))) errs.push([$("#f-music"), "음원 주소는 https:// 로 시작해야 합니다."]);
   if (!v("#f-mail")) errs.push([$("#f-mail"), "연락받을 이메일을 적어 주세요."]);
   else if (!MAIL.test(v("#f-mail"))) errs.push([$("#f-mail"), "이메일 주소 형식을 확인해 주세요."]);
   for (const [id, m] of [["#c-ai", "AI로 직접 만든 곡인지 확인해 주세요."], ["#c-paid", "유료 플랜에서 만든 곡인지 확인해 주세요."], ["#c-list", "차트 게재에 동의해 주세요."]])
