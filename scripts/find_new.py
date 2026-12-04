@@ -13,8 +13,13 @@
   - 이미 곡목록(data/songs.csv)에 있거나 data/skip.csv에 있는 영상·채널은 뺌
   - 제목으로 보아 커버·모음·메들리·반복재생·노래방·티저·쇼츠는 뺌. 1분 이하·12분 넘는 영상도 뺌
   - 한국어 곡만 (제목·설명에 한글이 있거나 영상 언어가 한국어)
+  - 노래만: 유튜브 음악 카테고리(10)이거나 제목에 MV·OST·가사 같은 표시. 뉴스·드라마 회차·예고편·브리핑은 뺌
+  - 기업 홍보곡(corp=y) 채널은 새 업로드를 보지 않음(삼성증권처럼 노래가 아닌 영상이 대부분)
+  - 기존 창작자는 최근 4주 안에 올린 곡만(곡 고르는 기준 '최근 4주 신곡 1곡')
   - 조회수 5,000회 이상이면 '후보', 기존 창작자 곡인데 아직 못 미치면 '지켜볼 곡'
-  - AI 표시: 유튜브 'AI로 제작'(status.containsSyntheticMedia), 제목·설명·태그·채널 소개의 AI·수노 표기
+  - 같은 채널은 조회수 상위 2곡만 보이고 나머지는 개수로
+  - AI 표시: 제목·설명·태그·채널 소개의 AI·수노 표기. 유튜브 'AI로 제작' 표시는 남의 영상에서는
+    API로 읽히지 않아(2026-12-05 시험, 1018개 모두 빈 값) 쓰지 않는다
 
 메일에는 조회수 숫자를 넣지 않는다(YouTube API 정책: 받은 통계를 30일 넘게 보관하지 않음. 메일함은 오래 남는다).
 깃허브 Actions 기록(공개 저장소라 누구나 봄)에는 개수만 남긴다.
@@ -45,7 +50,8 @@ import songs as S  # noqa: E402
 API = "https://www.googleapis.com/youtube/v3/"
 KST = dt.timezone(dt.timedelta(hours=9))
 FIRST_DAY = dt.date(2026, 6, 23)          # 이 날 이후 처음 공개된 곡만
-NEW_WEEKS = 8                             # 신곡 차트와 같은 8주
+KNOWN_DAYS = 28                           # 기존 창작자: 최근 4주 신곡
+PER_CHANNEL = 2                           # 채널마다 보여 줄 곡 수
 MIN_VIEWS = 5000                          # 운영자가 올리는 곡의 조회수 기준
 TERMS = S.ROOT / "data" / "search_terms.txt"
 SKIP = S.ROOT / "data" / "skip.csv"
@@ -56,7 +62,20 @@ DEFAULT_TO = "hello@orgelchart.com"
 DROP_TITLE = re.compile(
     r"cover|커버|원곡|모음|메들리|medley|반복\s*재생|무한\s*반복|1\s*시간|버전|\bver\.|\d+\s*hours?|playlist|플레이리스트|노래방|"
     r"\bMR\b|\binst\b|instrumental|teaser|티저|#shorts|\bshorts\b|비하인드|behind|메이킹|making film|"
-    r"\(live\)|\[live\]|라이브|full album|앨범 전곡|전곡 듣기|광고|\bCF\b|\bTVC\b", re.I)
+    r"\(live\)|\[live\]|라이브|full album|앨범 전곡|전곡 듣기|광고|\bCF\b|\bTVC\b|쇼츠|외\s*\d+\s*곡|\d+\s*곡\s*연속", re.I)
+# 노래 영상이라는 강한 표시
+MUSIC_STRONG = re.compile(r"\bM/?V\b|뮤직\s*비디오|music\s*video|\bOST\b|O\.S\.T|official\s*audio|lyric|리릭|visuali[sz]er|"
+                          r"비주얼라이저|\(prod\.|\bprod\.\s", re.I)
+# 노래일 수도 있다는 약한 표시
+MUSIC_WEAK = re.compile(r"♬|🎵|🎶|🎧|노래|가사|음원|\bsong\b|single|싱글|앨범|album|\baudio\b|track|트랙", re.I)
+# 노래가 아닌 영상: 늘 뺌
+NOT_MUSIC = re.compile(r"뉴스|news|기자|브리핑|briefing|예고|trailer|코멘터리|commentary|하이라이트|highlight|통합본|몰아보기|"
+                       r"asmr|what'?s in my bag|prologue|프롤로그|performance film|퍼포먼스 필름|챌린지|challenge|리액션|reaction|"
+                       r"인터뷰|interview|브이로그|v-?log|강의|강좌|tutorial|만드는\s*법|하는\s*법|리뷰|review|연금|증시|투자|"
+                       r"\[이슈\]|풀영화|full movie", re.I)
+# 드라마 회차일 수 있는 영상: MV·OST 같은 강한 표시가 없으면 뺌
+MAYBE_DRAMA = re.compile(r"\bEP\.?\s*\d|에피소드|episode|\d+\s*화(?![가-힣])|드라마|drama|숏드|side story|영화", re.I)
+KANA = re.compile(r"[\u3040-\u30ff]")
 AI_TEXT = re.compile(r"(?<![a-z])ai(?![a-z])|에이아이|인공지능|suno|수노|udio|유디오|생성형|ai로 제작|ai노래|ai음악|ai 음악",
                      re.I)
 HANGUL = re.compile(r"[가-힣]")
@@ -161,10 +180,8 @@ def load_skip(path: Path = SKIP) -> dict[str, set]:
 
 
 def ai_signs(v: dict, ch: dict | None) -> list[str]:
-    sn, st = v.get("snippet", {}), v.get("status", {})
+    sn = v.get("snippet", {})
     signs = []
-    if st.get("containsSyntheticMedia") is True:
-        signs.append("유튜브 'AI로 제작' 표시")
     if AI_TEXT.search(sn.get("title", "")):
         signs.append("제목")
     if AI_TEXT.search(sn.get("description", "")):
@@ -192,18 +209,22 @@ def find(key: str, today: dt.date, days: int) -> dict:
     meta = videos([s["video"] for s in songs if s["video"]], key, "snippet")
     ch_count: dict[str, int] = {}
     ch_name: dict[str, str] = {}
+    corp_ch = set()
     for s in songs:
         cid = meta.get(s["video"], {}).get("snippet", {}).get("channelId")
         if cid:
             ch_count[cid] = ch_count.get(cid, 0) + 1
             ch_name[cid] = s["creator"] or s["artist"]
+            if s.get("corp"):
+                corp_ch.add(cid)
     known_ch = set(ch_count)
+    watch_ch = known_ch - corp_ch - skip["channel"]
 
     # 2. 기존 채널의 최근 업로드
-    since_new = today - dt.timedelta(weeks=NEW_WEEKS)
+    since_new = today - dt.timedelta(days=KNOWN_DAYS)
     pool: dict[str, set] = {}             # 영상 ID → 찾은 경로
     missing_ch = []
-    for cid in sorted(known_ch):
+    for cid in sorted(watch_ch):
         r = api("playlistItems", {"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": 25}, key)
         if r.get("_missing"):
             missing_ch.append(ch_name.get(cid, cid))
@@ -224,7 +245,7 @@ def find(key: str, today: dt.date, days: int) -> dict:
                            "relevanceLanguage": "ko", "order": "viewCount", "maxResults": 50}, key)
         for it in r.get("items", []):
             vid = it.get("id", {}).get("videoId")
-            if vid and vid not in known_v:
+            if vid and vid not in known_v and it.get("snippet", {}).get("channelId") not in corp_ch:
                 pool.setdefault(vid, set()).add(f"검색 '{t}'")
 
     # 4. 자세히 보고 거르기
@@ -242,17 +263,23 @@ def find(key: str, today: dt.date, days: int) -> dict:
         text = sn.get("title", "") + "\n" + sn.get("description", "")
         lang = (sn.get("defaultAudioLanguage") or sn.get("defaultLanguage") or "").lower()
         sec = seconds(cd.get("duration", ""))
-        if (cid in skip["channel"] or cname.lower() in skip["name"] or not d or d < FIRST_DAY
-                or DROP_TITLE.search(sn.get("title", "")) or not 61 <= sec <= 720
-                or not (HANGUL.search(text) or lang.startswith("ko"))
+        title = sn.get("title", "")
+        known = cid in known_ch
+        strong = bool(MUSIC_STRONG.search(title))
+        musical = strong or sn.get("categoryId") == "10" or bool(MUSIC_WEAK.search(title))
+        korean = lang.startswith("ko") or bool(HANGUL.search(title)) or (known and not KANA.search(title))
+        if (cid in skip["channel"] or cid in corp_ch or cname.lower() in skip["name"] or not d or d < FIRST_DAY
+                or (known and d < since_new)
+                or DROP_TITLE.search(title) or not 61 <= sec <= 720
+                or sn.get("categoryId") == "25" or NOT_MUSIC.search(title) or (MAYBE_DRAMA.search(title) and not strong)
+                or not musical
+                or not korean or (KANA.search(title) and not HANGUL.search(title))
                 or sn.get("liveBroadcastContent", "none") != "none"):
             dropped["규칙"] += 1
             continue
-        known = cid in known_ch
         row = {"id": vid, "title": sn.get("title", "").strip(), "channel": cname, "channelId": cid, "day": d.isoformat(),
                "views": views, "ai": ai_signs(v, ch), "how": sorted(pool[vid]), "already": ch_count.get(cid, 0),
-               "known": known, "chlink": channel_link(ch, cid),
-               "synthetic": v.get("status", {}).get("containsSyntheticMedia")}
+               "known": known, "chlink": channel_link(ch, cid), "more": 0}
         if views < MIN_VIEWS:
             if known:
                 out["watch"].append(row)
@@ -264,11 +291,25 @@ def find(key: str, today: dt.date, days: int) -> dict:
         else:
             out["unsure"].append(row)
     for k in out:
-        out[k].sort(key=lambda r: -r["views"])
-    synth = [v.get("status", {}).get("containsSyntheticMedia") for v in info.values()]
+        out[k] = top_per_channel(sorted(out[k], key=lambda r: -r["views"]))
     return {"today": today.isoformat(), "days": days, "terms": len(terms), "channels": len(known_ch),
-            "missing_channels": missing_ch, "looked": len(info), "dropped": dropped["규칙"], **out,
-            "synthetic_seen": {"true": synth.count(True), "false": synth.count(False), "none": synth.count(None)}}
+            "missing_channels": missing_ch, "looked": len(info), "dropped": dropped["규칙"], **out}
+
+
+def top_per_channel(rows: list[dict], n: int = PER_CHANNEL) -> list[dict]:
+    """채널마다 조회수 상위 n곡만 남기고, 남긴 마지막 곡에 '이 채널 후보 N곡 더'를 적는다"""
+    seen: dict[str, list] = {}
+    for r in rows:
+        seen.setdefault(r["channelId"], []).append(r)
+    keep = []
+    for r in rows:
+        group = seen[r["channelId"]]
+        i = group.index(r)
+        if i < n:
+            if i == min(n, len(group)) - 1 and len(group) > n:
+                r["more"] = len(group) - n
+            keep.append(r)
+    return keep
 
 
 # ---------------------------------------------------------------- 글
@@ -278,7 +319,10 @@ def line(r: dict, show_count: bool = True) -> str:
     bits = [f"「{r['title']}」 · {r['channel']} · {d.month}/{d.day} 공개"]
     if show_count:
         bits.append(f"이미 차트에 {r['already']}곡" if r["known"] else "차트에 없는 채널")
-    bits.append("AI 표시: " + (", ".join(r["ai"]) if r["ai"] else "못 찾음"))
+    if not r["known"]:
+        bits.append("AI 표시: " + (", ".join(r["ai"]) if r["ai"] else "못 찾음"))
+    if r.get("more"):
+        bits.append(f"이 채널 후보 {r['more']}곡 더")
     return "- " + " · ".join(bits) + f"\n  https://www.youtube.com/watch?v={r['id']}" + (
         "" if r["known"] else f"\n  채널: {r['chlink']}")
 
@@ -288,7 +332,7 @@ def compose(res: dict) -> dict:
     day = dt.date.fromisoformat(res["today"])
     subject = f"[오르골 차트] 신곡 후보 {n}곡 ({day.month}/{day.day})"
     parts = [f"지난 {res['days']}일 동안 검색어 {res['terms']}개로 찾은 영상과, 차트에 있는 창작자 {res['channels']}채널의 "
-             f"최근 {NEW_WEEKS}주 업로드를 살펴봤습니다. 조회수 {MIN_VIEWS:,}회 이상인 곡만 후보로 올렸고, 조회수순입니다."]
+             f"최근 4주 업로드를 살펴봤습니다(기업 홍보곡 채널은 뺌). 조회수 {MIN_VIEWS:,}회 이상인 곡만 후보로 올렸고, 조회수순입니다."]
     secs = [
         ("차트에 있는 창작자의 새 곡", "", res["known"], True),
         ("새 창작자 후보 (AI 표시 있음)", "채널의 다른 곡도 같은 기준(조회수 상위 2곡 + 최근 4주 신곡 1곡)으로 봐 주세요.\n",
@@ -351,8 +395,6 @@ def main(argv=None) -> int:
     print(f"살펴본 영상 {res['looked']}개 (규칙으로 뺀 것 {res['dropped']}개) → 후보 {msg['count']}곡"
           f" (기존 창작자 {len(res['known'])}, 새 창작자 {len(res['new'])}, 확인 필요 {len(res['unsure'])}),"
           f" 지켜볼 곡 {len(res['watch'])}곡. 할당량: 일반 {Quota.units}, 검색 {Quota.searches}.")
-    print(f"'AI로 제작' 값: true {res['synthetic_seen']['true']}, false {res['synthetic_seen']['false']},"
-          f" 없음 {res['synthetic_seen']['none']}")
     if a.dry_run:
         print("시험 실행이라 메일은 보내지 않았습니다")
         return 0
