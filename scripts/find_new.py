@@ -64,7 +64,7 @@ DEFAULT_TO = "hello@orgelchart.com"
 DROP_TITLE = re.compile(
     r"cover|커버|원곡|모음|메들리|medley|반복\s*재생|무한\s*반복|1\s*시간|버전|\bver\.|\d+\s*hours?|playlist|플레이리스트|노래방|"
     r"\bMR\b|\binst\b|instrumental|teaser|티저|#shorts|\bshorts\b|비하인드|behind|메이킹|making film|"
-    r"\(live\)|\[live\]|live\s*clip|live\s*ver|라이브|full album|앨범 전곡|전곡 듣기|광고|\bCF\b|\bTVC\b|쇼츠|외\s*\d+\s*곡|\d+\s*곡\s*연속", re.I)
+    r"\(live\)|\[live\]|live\s*clip|live\s*ver|(?<!가상\s)(?<!가상)라이브|full album|앨범 전곡|전곡 듣기|광고|\bCF\b|\bTVC\b|쇼츠|외\s*\d+\s*곡|\d+\s*곡\s*연속", re.I)
 # 노래 영상이라는 강한 표시
 MUSIC_STRONG = re.compile(r"\bM/?V\b|뮤직\s*비디오|music\s*video|\bOST\b|O\.S\.T|official\s*audio|lyric|리릭|visuali[sz]er|"
                           r"비주얼라이저|\(prod\.|\bprod\.\s", re.I)
@@ -72,7 +72,7 @@ MUSIC_STRONG = re.compile(r"\bM/?V\b|뮤직\s*비디오|music\s*video|\bOST\b|O\
 NOT_MUSIC = re.compile(r"뉴스|news|기자|브리핑|briefing|예고|trailer|코멘터리|commentary|하이라이트|highlight|통합본|몰아보기|"
                        r"asmr|what'?s in my bag|prologue|프롤로그|performance film|퍼포먼스 필름|챌린지|challenge|리액션|reaction|"
                        r"인터뷰|interview|브이로그|v-?log|강의|강좌|tutorial|만드는\s*법|하는\s*법|리뷰|review|연금|증시|투자|"
-                       r"\[이슈\]|풀영화|full movie|반응|정산|수익|꿀팁|사용법|만드는\s*방법|1위\s*해버", re.I)
+                       r"\[이슈\]|풀영화|full movie|외국\s*반응|해외\s*반응|반응\s*영상|정산|수익|꿀팁|사용법|만드는\s*방법|1위\s*해버", re.I)
 # 드라마 회차일 수 있는 영상: MV·OST 같은 강한 표시가 없으면 뺌
 MAYBE_DRAMA = re.compile(r"\bEP\.?\s*\d|에피소드|episode|\d+\s*화(?![가-힣])|드라마|drama|숏드|side story|영화", re.I)
 KANA = re.compile(r"[\u3040-\u30ff]")
@@ -445,8 +445,18 @@ def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
     for cid in dict.fromkeys(v["snippet"]["channelId"] for v in info.values()):
         if cid in corp_ch:
             continue
-        r = api("playlistItems", {"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": 50}, key)
-        ups = [it["contentDetails"]["videoId"] for it in r.get("items", []) if it.get("contentDetails", {}).get("videoId")]
+        ups, token = [], None
+        for _ in range(6):
+            q = {"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": 50}
+            if token:
+                q["pageToken"] = token
+            r = api("playlistItems", q, key)
+            got = [(it["contentDetails"]["videoId"], kst_day(it["contentDetails"].get("videoPublishedAt", "")))
+                   for it in r.get("items", []) if it.get("contentDetails", {}).get("videoId")]
+            ups += [g for g, gd in got if gd and gd >= FIRST_DAY]
+            token = r.get("nextPageToken")
+            if not token or any(gd and gd < FIRST_DAY for _, gd in got):
+                break
         det = videos(ups, key, "snippet,statistics,contentDetails")
         rows = []
         for uid, u in det.items():
@@ -468,11 +478,13 @@ def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
                 flags.append("5천 미만")
             if uid in in_chart:
                 flags.append("곡목록에 있음")
+            if ud >= since_new:
+                flags.append("최근 4주")
             rows.append((uv, f"- {ud.month}/{ud.day} 「{usn.get('title', '')}」 {usec // 60}:{usec % 60:02d}"
                              f"{' · ' + ', '.join(flags) if flags else ''}\n  https://www.youtube.com/watch?v={uid}"))
         rows.sort(key=lambda x: -x[0])
         name = chs.get(cid, {}).get("snippet", {}).get("title", cid)
-        out.append(f"## {name}: 6/23 이후 업로드 {len(rows)}개 (조회수순, 최근 50개 안에서)\n" + "\n".join(x[1] for x in rows[:15]) + "\n")
+        out.append(f"## {name}: 6/23 이후 업로드 {len(rows)}개 (조회수순)\n" + "\n".join(x[1] for x in rows[:15]) + "\n")
     return f"# 후보 누락 확인 ({today})\n\n" + "\n".join(out)
 
 

@@ -16,7 +16,7 @@ jobs:
           python-version: "3.12"
       - env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: python3 scripts/find_new.py --explain v4ci41TCTOE TWunCWy98FU xRo4TRcUSJk fapLW5c2UMQ zDooZhAU2JE
+        run: python3 scripts/find_new.py --explain fapLW5c2UMQ xRo4TRcUSJk
       - uses: actions/upload-artifact@v4
         with:
           name: explain
