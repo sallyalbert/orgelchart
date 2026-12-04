@@ -214,7 +214,7 @@ def find(key: str, today: dt.date, days: int) -> dict:
         if cid:
             ch_count[cid] = ch_count.get(cid, 0) + 1
             ch_name[cid] = s["creator"] or s["artist"]
-            if s.get("corp"):
+            if s.get("kind") == "corp":
                 corp_ch.add(cid)
     known_ch = set(ch_count)
     watch_ch = known_ch - corp_ch - skip["channel"]
@@ -292,7 +292,7 @@ def find(key: str, today: dt.date, days: int) -> dict:
             out["unsure"].append(row)
     for k in out:
         out[k] = top_per_channel(sorted(out[k], key=lambda r: -r["views"]))
-    return {"today": today.isoformat(), "days": days, "terms": len(terms), "channels": len(known_ch),
+    return {"today": today.isoformat(), "days": days, "terms": len(terms), "channels": len(watch_ch),
             "missing_channels": missing_ch, "looked": len(info), "dropped": dropped["규칙"], **out}
 
 
