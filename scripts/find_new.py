@@ -69,7 +69,9 @@ DEFAULT_TO = "hello@orgelchart.com"
 DROP_TITLE = re.compile(
     r"cover|커버|원곡|모음|메들리|medley|반복\s*재생|무한\s*반복|1\s*시간|버전|\bver\.|\d+\s*hours?|playlist|플레이리스트|노래방|"
     r"\bMR\b|\binst\b|instrumental|teaser|티저|#shorts|\bshorts\b|비하인드|behind|메이킹|making film|"
-    r"\(live\)|\[live\]|live\s*clip|live\s*ver|(?<!가상\s)(?<!가상)라이브|full album|앨범 전곡|전곡 듣기|광고|\bCF\b|\bTVC\b|쇼츠|외\s*\d+\s*곡|\d+\s*곡\s*연속", re.I)
+    r"\(live\)|\[live\]|live\s*clip|live\s*ver|(?<!가상\s)(?<!가상)라이브|full album|앨범 전곡|전곡 듣기|광고|\bCF\b|\bTVC\b|쇼츠|외\s*\d+\s*곡|\d+\s*곡\s*연속|"
+    r"remake|리메이크|remix|리믹스|fan-?made|팬\s*메이드|unofficial|립싱크|lip\s*sync|목소리\s*스타일|가사\s*해석|"
+    r"guide\s*ver|실사판|실사화|답가|노래\s*자랑|오디션", re.I)
 # 노래 영상이라는 강한 표시
 MUSIC_STRONG = re.compile(r"\bM/?V\b|뮤직\s*비디오|music\s*video|\bOST\b|O\.S\.T|official\s*audio|lyric|리릭|visuali[sz]er|"
                           r"비주얼라이저|\(prod\.|\bprod\.\s", re.I)
@@ -77,13 +79,17 @@ MUSIC_STRONG = re.compile(r"\bM/?V\b|뮤직\s*비디오|music\s*video|\bOST\b|O\
 NOT_MUSIC = re.compile(r"뉴스|news|기자|브리핑|briefing|예고|trailer|코멘터리|commentary|하이라이트|highlight|통합본|몰아보기|"
                        r"asmr|what'?s in my bag|prologue|프롤로그|performance film|퍼포먼스 필름|챌린지|challenge|리액션|reaction|"
                        r"인터뷰|interview|브이로그|v-?log|강의|강좌|tutorial|만드는\s*법|하는\s*법|리뷰|review|연금|증시|투자|"
-                       r"\[이슈\]|풀영화|full movie|외국\s*반응|해외\s*반응|반응\s*영상|정산|수익|꿀팁|사용법|만드는\s*방법|1위\s*해버", re.I)
+                       r"\[이슈\]|풀영화|full movie|외국\s*반응|해외\s*반응|반응\s*영상|정산|수익|꿀팁|사용법|만드는\s*방법|1위\s*해버|방송|music\s*core|음악중심|뮤직뱅크|인기가요|더\s*시즌즈|"
+                       r"올리는\s*법|총정리|무료\s*배포|자동화|프롬프트|마스터링|PDF|사고쳤|직접\s*밝힌|만나봤|노래\s*순위|\d+\s*주차", re.I)
 # 드라마 회차일 수 있는 영상: MV·OST 같은 강한 표시가 없으면 뺌
 MAYBE_DRAMA = re.compile(r"\bEP\.?\s*\d|에피소드|episode|\d+\s*화(?![가-힣])|드라마|drama|숏드|side story|영화", re.I)
 KANA = re.compile(r"[\u3040-\u30ff]")
 AI_TEXT = re.compile(r"(?<![a-z])ai(?![a-z])|에이아이|인공지능|suno|수노|udio|유디오|생성형|ai로 제작|ai노래|ai음악|ai 음악",
                      re.I)
 HANGUL = re.compile(r"[가-힣]")
+# 설명란은 'AI' 한 낱말만으로는 약함(번역·편집 도구 언급 등). 음악을 AI로 만들었다는 표현만 센다
+AI_DESC = re.compile(r"suno|수노|udio|유디오|ai\s*로\s*제작|ai\s*(음악|노래|가수|창작|생성|작곡|보컬|아이돌|mv|뮤직|music|song|vocal|idol|generated)|"
+                     r"(made|created|generated|produced)\s+(with|by|using)\s+ai|인공지능|생성형", re.I)
 
 
 # ---------------------------------------------------------------- API
@@ -189,7 +195,7 @@ def ai_signs(v: dict, ch: dict | None) -> list[str]:
     signs = []
     if AI_TEXT.search(sn.get("title", "")):
         signs.append("제목")
-    if AI_TEXT.search(sn.get("description", "")):
+    if AI_DESC.search(sn.get("description", "")):
         signs.append("설명란")
     if any(AI_TEXT.search(t) for t in sn.get("tags", []) or []):
         signs.append("태그")
@@ -267,6 +273,7 @@ def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
                 corp_ch.add(cid)
     known_ch = set(ch_count)
     watch_ch = known_ch - corp_ch - skip["channel"]
+    known_names = {n for s in songs for n in (s["creator"], s["artist"]) if n and len(n) >= 3 and s.get("kind") != "corp"}
 
     # 2. 기존 채널의 최근 업로드
     since_new = today - dt.timedelta(days=KNOWN_DAYS)
@@ -312,7 +319,11 @@ def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
         lang = (sn.get("defaultAudioLanguage") or sn.get("defaultLanguage") or "").lower()
         sec = seconds(cd.get("duration", ""))
         title = unicodedata.normalize("NFKC", sn.get("title", ""))   # 𝙋𝙡𝙖𝙮𝙡𝙞𝙨𝙩 같은 꾸민 글자도 Playlist로 읽게
-        known = cid in known_ch
+        if cname.rstrip().endswith("- Topic"):
+            dropped["규칙"] += 1
+            continue
+        other_ch = cid not in known_ch and any(n in cname for n in known_names)
+        known = cid in known_ch or other_ch
         strong = bool(MUSIC_STRONG.search(title))
         # 기존 창작자는 채널을 믿고, 검색으로 찾은 영상은 음악 카테고리이거나 MV·OST 같은 강한 표시가 있어야 함
         musical = known or strong or sn.get("categoryId") == "10"
@@ -328,7 +339,7 @@ def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
             continue
         row = {"id": vid, "title": sn.get("title", "").strip(), "channel": cname, "channelId": cid, "day": d.isoformat(),
                "views": views, "ai": ai_signs(v, ch), "how": sorted(pool[vid]), "already": ch_count.get(cid, 0),
-               "known": known, "chlink": channel_link(ch, cid), "more": 0}
+               "known": known, "other_ch": other_ch, "chlink": channel_link(ch, cid), "more": 0}
         if views < MIN_VIEWS:
             if known:
                 out["watch"].append(row)
@@ -377,7 +388,10 @@ def line(r: dict, show_count: bool = True) -> str:
     d = dt.date.fromisoformat(r["day"])
     bits = [f"「{r['title']}」 · {r['channel']} · {d.month}/{d.day} 공개"]
     if show_count:
-        bits.append(f"이미 차트에 {r['already']}곡" if r["known"] else "차트에 없는 채널")
+        if r.get("other_ch"):
+            bits.append("차트 창작자와 이름이 같은 다른 채널(같은 창작자인지 확인)")
+        else:
+            bits.append(f"이미 차트에 {r['already']}곡" if r["known"] else "차트에 없는 채널")
     if not r["known"]:
         bits.append("AI 표시: " + (", ".join(r["ai"]) if r["ai"] else "못 찾음"))
     if r.get("more"):
@@ -408,7 +422,9 @@ def compose(res: dict) -> dict:
     for title, lead, rows, cnt in secs:
         if rows:
             k += 1
-            parts.append(f"── {k}. {title} ──\n{lead}" + "\n".join(line(r, show_count=cnt) for r in rows))
+            cut = rows[:15] if title.startswith("AI 표시를") else rows
+            tail = f"\n(외 {len(rows) - len(cut)}곡은 줄였습니다)" if len(cut) < len(rows) else ""
+            parts.append(f"── {k}. {title} ──\n{lead}" + "\n".join(line(r, show_count=cnt) for r in cut) + tail)
     if not n and not res["watch"]:
         parts.append("이번 주에는 새 후보가 없습니다.")
     parts.append("확인할 것: 사람이 부른 곡이 아닌지(AI 아이돌·AI 가수), 커버·다른 언어 버전이 아닌지, "
