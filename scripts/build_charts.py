@@ -60,7 +60,7 @@ OFFICIAL = "2027-01-04"    # 정식 운영 첫 주(월). 신곡 1위 기록과 �
 NEW_DAYS = 56              # 신곡: 발매 8주 이내 (2026-12-04 결정. 곡이 늘면 28일로)
 CAP_ALL, CAP_NEW = 3, 1
 MIN_VIEWS = 5000
-ANNOUNCE_HOUR = 10
+ANNOUNCE_HOUR = 9   # 매일 갱신이 오전 9시 41분에 돌므로(12/5) 월요일 9시부터 발표. 화면 문구는 "오전 10시"
 KST = dt.timezone(dt.timedelta(hours=9))
 ORD = ["첫째", "둘째", "셋째", "넷째", "다섯째"]
 CHAMP_F = ["week", "name", "id", "title", "artist", "creator", "url"]
@@ -239,7 +239,7 @@ def main(argv=None) -> int:
     all_rows, new_rows, hidden, gone = build(songs, views, today)
     champs, miles = read_csv(CHAMPS), read_csv(MILES)
 
-    # 월요일 오전 10시가 지나면 그 전주를 발표한다(이미 했으면 건너뜀)
+    # 월요일 첫 정기 갱신(오전 9시 41분)부터 그 전주를 발표한다(이미 했으면 건너뜀)
     ann = None
     week = None
     if a.announce_week:
