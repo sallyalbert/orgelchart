@@ -17,7 +17,7 @@ name: 오르골 차트 갱신
 
 on:
   schedule:
-    - cron: "0 1 * * *"   # 01:00 UTC = 오전 10시(한국 시간). 깃허브 사정으로 몇 분~수십 분 늦을 수 있음
+    - cron: "41 0 * * *"  # 00:41 UTC = 오전 9시 41분(한국 시간). 정각은 깃허브 예약 실행이 몰려 크게 늦거나 건너뛰어서(12/4 12시간 지연, 12/5 안 돎) 비킴. 화면 문구는 그대로 '오전 10시'
   push:
     branches: [main]       # 곡 목록·사이트·스크립트를 고쳐 main에 합치면 바로 한 번 돈다(정식 배포 15크레딧)
     paths: [".github/workflows/chart.yml", "scripts/**", "data/songs.csv", "site/**", "netlify/**", "netlify.toml"]
