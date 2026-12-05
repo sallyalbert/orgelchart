@@ -51,7 +51,7 @@ jobs:
           DRY: ${{ inputs.dry_run }}
           DAYS: ${{ inputs.days }}
         run: |
-          args="--days ${DAYS:-8}"
+          args="--days ${DAYS:-28}"
           [ "$DRY" = "y" ] && args="$args --dry-run"
           python3 scripts/find_new.py $args
       - name: 시험 결과 파일 (시험 실행 때만)
