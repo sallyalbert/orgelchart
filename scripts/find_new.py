@@ -67,7 +67,7 @@ FROM = "오르골 차트 <hello@orgelchart.com>"
 DEFAULT_TO = "hello@orgelchart.com"
 
 DROP_TITLE = re.compile(
-    r"cover|커버|원곡|모음|메들리|medley|반복\s*재생|무한\s*반복|1\s*시간|버전|\bver\.|\d+\s*hours?|playlist|플레이리스트|노래방|"
+    r"cover|커버|원곡|모음|메들리|medley|반복\s*재생|무한\s*반복|1\s*시간|버전|(?<![a-z])ver\.|ai\s*edit|노래가\s*되어\s*버린|불러\s*봤|\d+\s*hours?|playlist|플레이리스트|노래방|"
     r"\bMR\b|\binst\b|instrumental|teaser|티저|#shorts|\bshorts\b|비하인드|behind|메이킹|making film|"
     r"\(live\)|\[live\]|live\s*clip|live\s*ver|(?<!가상\s)(?<!가상)라이브|full album|앨범 전곡|전곡 듣기|광고|\bCF\b|\bTVC\b|쇼츠|외\s*\d+\s*곡|\d+\s*곡\s*연속|"
     r"remake|리메이크|remix|리믹스|fan-?made|팬\s*메이드|unofficial|립싱크|lip\s*sync|목소리\s*스타일|가사\s*해석|"
@@ -79,10 +79,10 @@ MUSIC_STRONG = re.compile(r"\bM/?V\b|뮤직\s*비디오|music\s*video|\bOST\b|O\
 NOT_MUSIC = re.compile(r"뉴스|news|기자|브리핑|briefing|예고|trailer|코멘터리|commentary|하이라이트|highlight|통합본|몰아보기|"
                        r"asmr|what'?s in my bag|prologue|프롤로그|performance film|퍼포먼스 필름|챌린지|challenge|리액션|reaction|"
                        r"인터뷰|interview|브이로그|v-?log|강의|강좌|tutorial|만드는\s*법|하는\s*법|리뷰|review|연금|증시|투자|"
-                       r"\[이슈\]|풀영화|full movie|외국\s*반응|해외\s*반응|반응\s*영상|정산|수익|꿀팁|사용법|만드는\s*방법|1위\s*해버|방송|music\s*core|음악중심|뮤직뱅크|인기가요|더\s*시즌즈|"
+                       r"\[이슈\]|풀영화|full movie|외국\s*반응|해외\s*반응|반응\s*영상|정산|수익|꿀팁|사용법|만드는\s*방법|1위\s*해버|지는\s*법|쓰는\s*법|되는\s*법|suno\s*v\d|수노\s*(?:다운|v\d|팁|설정|사용)|\[긴급\]|세팅값|방송|music\s*core|음악중심|뮤직뱅크|인기가요|더\s*시즌즈|"
                        r"올리는\s*법|총정리|무료\s*배포|자동화|프롬프트|마스터링|PDF|사고쳤|직접\s*밝힌|만나봤|노래\s*순위|\d+\s*주차", re.I)
 # 드라마 회차일 수 있는 영상: MV·OST 같은 강한 표시가 없으면 뺌
-MAYBE_DRAMA = re.compile(r"\bEP\.?\s*\d|에피소드|episode|\d+\s*화(?![가-힣])|드라마|drama|숏드|side story|영화", re.I)
+MAYBE_DRAMA = re.compile(r"\bEP\.?\s*\d|에피소드|episode|\d+\s*화(?![가-힣])|드라마|drama|숏드|side story|영화|special\s*ep\b|#\s*(?:ai)?bl\b", re.I)
 KANA = re.compile(r"[\u3040-\u30ff]")
 AI_TEXT = re.compile(r"(?<![a-z])ai(?![a-z])|에이아이|인공지능|suno|수노|udio|유디오|생성형|ai로 제작|ai노래|ai음악|ai 음악",
                      re.I)
@@ -327,7 +327,8 @@ def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
         strong = bool(MUSIC_STRONG.search(title))
         # 기존 창작자는 채널을 믿고, 검색으로 찾은 영상은 음악 카테고리이거나 MV·OST 같은 강한 표시가 있어야 함
         musical = known or strong or sn.get("categoryId") == "10"
-        korean = lang.startswith("ko") or bool(HANGUL.search(title)) or (known and not KANA.search(title))
+        # 기존 창작자라도 제목에 한글이 없고 영상 언어가 한국어 아닌 다른 말로 적혀 있으면 뺌(인도네시아어 곡 등, 12/5)
+        korean = lang.startswith("ko") or bool(HANGUL.search(title)) or (known and not KANA.search(title) and not lang)
         if (cid in skip["channel"] or cid in corp_ch or cname.lower() in skip["name"] or not d or d < FIRST_DAY
                 or (known and d < since_new)
                 or DROP_TITLE.search(title) or not 61 <= sec <= 720
