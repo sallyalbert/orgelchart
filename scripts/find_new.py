@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """신곡 후보 찾기 (오르골 차트, 2026-12-05)
 
-매주 월요일 YouTube API로 차트에 넣을 만한 새 곡을 찾아 운영자에게 메일로 보낸다.
+매주 일요일 YouTube API로 차트에 넣을 만한 새 곡을 찾아 운영자에게 메일로 보낸다.
 차트에 자동으로 넣지는 않는다. AI가 불렀는지, 커버인지 같은 판단은 운영자가 한다.
 
 찾는 곳
   1. 이미 차트에 있는 창작자 채널의 새 업로드 (채널마다 업로드 목록 1번, 할당량 1)
   2. data/search_terms.txt의 검색어로 지난 4주 안에 올라온 영상 (검색 1번에 검색 몫 1)
-     매달 첫 월요일에는 기간 없이 6/23 이후 전체를 검색한다(전에 손으로 하던 월간 점검 대신)
+     매달 첫 일요일에는 기간 없이 6/23 이후 전체를 검색한다(전에 손으로 하던 월간 점검 대신)
   3. 새 창작자가 잡히면 그 채널의 6/23 이후 다른 곡도 조회수순으로 2곡까지 붙인다
 
 거르는 기준 (오르골차트_정리.md '수록 기준'·'곡 찾는 방법')
@@ -29,7 +29,7 @@
   python3 scripts/find_new.py                    찾아서 메일 보내기 (YOUTUBE_API_KEY, RESEND_API_KEY)
   python3 scripts/find_new.py --dry-run          보내지 않고 build/candidates.md에만 쓰기
   python3 scripts/find_new.py --days 14          검색 기간(기본 28일)
-  python3 scripts/find_new.py --wide             6/23 이후 전체 검색(매달 첫 월요일에는 저절로)
+  python3 scripts/find_new.py --wide             6/23 이후 전체 검색(매달 첫 일요일에는 저절로)
   python3 scripts/find_new.py --explain <영상 주소나 ID> ...   그 곡이 왜 후보에 없는지 build/explain.md에 씀
 """
 
@@ -408,7 +408,7 @@ def compose(res: dict) -> dict:
     n = len(res["known"]) + len(res["new"]) + len(res["unsure"])
     day = dt.date.fromisoformat(res["today"])
     subject = f"[오르골 차트] 신곡 후보 {n}곡 ({day.month}/{day.day})"
-    period = ("이번 달 첫 월요일이라 6/23 이후 전체를" if res.get("wide") else f"지난 {res['days']}일 동안 올라온 영상을")
+    period = ("이번 달 첫 일요일이라 6/23 이후 전체를" if res.get("wide") else f"지난 {res['days']}일 동안 올라온 영상을")
     parts = [f"{period} 검색어 {res['terms']}개로 찾고, 차트에 있는 창작자 {res['channels']}채널의 "
              f"최근 4주 업로드를 살펴봤습니다(기업 홍보곡 채널은 뺌). 조회수 {MIN_VIEWS:,}회 이상인 곡만 후보로 올렸고, 조회수순입니다."]
     secs = [
@@ -435,7 +435,7 @@ def compose(res: dict) -> dict:
     if res["missing_channels"]:
         parts.append("업로드 목록을 읽지 못한 채널: " + ", ".join(res["missing_channels"]))
     parts.append("조회수 숫자는 YouTube API 정책 때문에 넣지 않았습니다. "
-                 "이 메일은 깃허브 Actions가 매주 월요일 오전에 자동으로 보냅니다.")
+                 "이 메일은 깃허브 Actions가 매주 일요일 오전에 자동으로 보냅니다.")
     return {"subject": subject, "text": "\n\n".join(parts) + "\n", "count": n}
 
 
@@ -559,7 +559,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="메일을 보내지 않고 build/candidates.md에만 씀")
     ap.add_argument("--days", type=int, default=SEARCH_DAYS, help=f"검색 기간(일). 기본 {SEARCH_DAYS}")
-    ap.add_argument("--wide", action="store_true", help="6/23 이후 전체 검색 (매달 첫 월요일에는 저절로)")
+    ap.add_argument("--wide", action="store_true", help="6/23 이후 전체 검색 (매달 첫 일요일에는 저절로)")
     ap.add_argument("--explain", nargs="+", metavar="영상", help="이 영상들이 왜 후보에 없는지 확인 (메일 없음)")
     a = ap.parse_args(argv)
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
@@ -575,7 +575,7 @@ def main(argv=None) -> int:
         out.write_text(text, encoding="utf-8")
         print(f"{len(ids)}개를 확인해 build/explain.md에 썼습니다")
         return 0
-    wide = a.wide or (today.weekday() == 0 and today.day <= 7)
+    wide = a.wide or (today.weekday() == 6 and today.day <= 7)   # 매달 첫 일요일
     res = find(key, today, a.days, wide)
     msg = compose(res)
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
