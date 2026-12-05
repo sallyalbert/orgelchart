@@ -1,0 +1,48 @@
+name: 임시 - AI 가창 확인 (12/5)
+on:
+  push:
+    branches: [check-ai-1205]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 설명·태그·채널 소개 받기
+        env:
+          K: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.parse
+          K = os.environ["K"]
+          def get(ep, **p):
+              p["key"] = K
+              u = "https://www.googleapis.com/youtube/v3/" + ep + "?" + urllib.parse.urlencode(p)
+              return json.load(urllib.request.urlopen(u))
+          vids = ["XhZ7wsp85u8","TNHf17IRlBc","TQ4f6Xtft6w","zRg9yauTGkc","aGCagjjiyUc","N3qAzXhoclE","b9R4YlOdEqk","i3f9Jz6qNII"]
+          out = []
+          r = get("videos", part="snippet,status", id=",".join(vids))
+          chans = {}
+          for it in r.get("items", []):
+              s = it["snippet"]
+              chans[s["channelId"]] = s["channelTitle"]
+              out.append("## " + s["title"] + "\n- 채널: " + s["channelTitle"] + "\n- 공개: " + s["publishedAt"]
+                         + "\n- 언어: " + str(s.get("defaultAudioLanguage")) + " / 합성표기: " + str(it["status"].get("containsSyntheticMedia"))
+                         + "\n- 태그: " + ", ".join(s.get("tags", [])) + "\n\n설명:\n" + s.get("description", "") + "\n")
+          c = get("channels", part="snippet,brandingSettings,contentDetails", id=",".join(chans))
+          for it in c.get("items", []):
+              s = it["snippet"]
+              out.append("# 채널: " + s["title"] + "\n- 개설: " + s["publishedAt"] + "\n- 소개: " + s.get("description", "")
+                         + "\n- 키워드: " + str(it.get("brandingSettings", {}).get("channel", {}).get("keywords")))
+              up = it["contentDetails"]["relatedPlaylists"]["uploads"]
+              pl = get("playlistItems", part="snippet", playlistId=up, maxResults=40)
+              for p in pl.get("items", []):
+                  ps = p["snippet"]
+                  out.append("  - " + ps["publishedAt"][:10] + " " + ps["title"] + " :: " + ps.get("description", "")[:250].replace("\n", " / "))
+          os.makedirs("out", exist_ok=True)
+          open("out/check.md", "w").write("\n".join(out))
+          print("ok", len(out))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check
+          path: out/check.md
+          retention-days: 1
