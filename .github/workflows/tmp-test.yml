@@ -1,0 +1,28 @@
+name: 임시 - 신곡 후보 시험 (12/5 오후)
+on:
+  push:
+    branches: [new-song-finder]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 곡목록은 main 것으로 (오늘 넣은 곡 반영)
+        run: git checkout origin/main -- data/songs.csv && wc -l data/songs.csv
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 전체 검색 시험 (메일 안 보냄)
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 scripts/find_new.py --dry-run --wide
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidates
+          path: build/candidates.md
+          retention-days: 1
