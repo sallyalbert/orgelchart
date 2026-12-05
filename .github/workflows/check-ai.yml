@@ -1,0 +1,41 @@
+name: 임시 - 해제한 곡 채널 확인 (12/5 저녁)
+on:
+  push:
+    branches: [check-ai-1205]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 채널 ID 받기
+        env:
+          K: ${{ secrets.YOUTUBE_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import csv, json, os, urllib.request, urllib.parse
+          K = os.environ["K"]
+          def vids(ids):
+              out = {}
+              for i in range(0, len(ids), 50):
+                  q = urllib.parse.urlencode({"part": "snippet", "id": ",".join(ids[i:i+50]), "key": K})
+                  for it in json.load(urllib.request.urlopen("https://www.googleapis.com/youtube/v3/videos?" + q)).get("items", []):
+                      out[it["id"]] = (it["snippet"]["channelId"], it["snippet"]["channelTitle"])
+              return out
+          gone = ["SraFLuI0IL4","O7C8t5JinoY","Ibfep8nzb6I","I2cq8do552k","K0hNfMFEU_E","YsXwKYDkTeo","CfIVk1zGs60","KWCKxF-9VUY","VU2xuaoVc0Q","EKDdshjsmJw","yVA7euGSies"]
+          rows = list(csv.DictReader(open("data/songs.csv", encoding="utf-8-sig")))
+          ids = [r["id"][3:] for r in rows if r["id"].startswith("yt_")]
+          ch = vids(gone + ids)
+          out = []
+          for g in gone:
+              cid, ct = ch.get(g, ("?", "?"))
+              still = [r["title"] + " (" + r["id"][3:] + ")" for r in rows if r["id"].startswith("yt_") and ch.get(r["id"][3:], ("",))[0] == cid]
+              out.append("\t".join([g, cid, ct, " / ".join(still) or "-"]))
+          os.makedirs("out", exist_ok=True); open("out/ch.tsv", "w").write("\n".join(out)); print("ok")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ch
+          path: out/ch.tsv
+          retention-days: 1
