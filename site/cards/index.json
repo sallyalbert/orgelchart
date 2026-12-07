@@ -1,3 +1,16 @@
 {
- "weeks": []
+ "weeks": [
+  {
+   "week": "2026-11-30",
+   "name": "2026년 12월 첫째 주",
+   "pilot": true,
+   "files": [
+    "01-cover.png",
+    "02-new.png",
+    "03-all.png",
+    "04-submit.png",
+    "05-outro.png"
+   ]
+  }
+ ]
 }
