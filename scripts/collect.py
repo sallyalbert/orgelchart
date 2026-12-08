@@ -48,6 +48,8 @@ OUT_CSV = S.ROOT / "build" / "songs_all.csv"
 OUT_MD = S.ROOT / "build" / "collect.md"
 OUT_JSON = S.ROOT / "build" / "collect.json"
 MIN_SEC, MAX_SEC = 90, 720
+NOT_SONG = re.compile(r"소개합니다|introducing|논란|축제|universe\s*film|concept\s*film|character\s*film|세계관|"
+                      r"short\s*film|cinematic\s*short|888\s*hz|\d+\s*hz|좀비\s*활극|ファンメイド|팬\s*메이드", re.I)
 PAGES = 12                      # 채널마다 업로드 목록을 50개씩 몇 쪽까지(6/23 이전이 나오면 멈춤)
 
 
@@ -88,8 +90,9 @@ PROD = re.compile(r"\(\s*prod\.[^)]*\)", re.I)
 HASH = re.compile(r"#[^\s#]+")
 GENRE_EN = re.compile(r"korean\s*(?:gugak\s*)?fusion\s*(?:pop|music|hip-?hop)?|virtual\s*k-?pop|k-?pop\s*아이돌", re.I)
 GENRE_ONLY = re.compile(r"(?:국악|감성|퓨전|팝|록|락|힙합|트로트|트롯|발라드|댄스|포크|조선|인디|밴드|노래|음악|\s)+")
-SEP = re.compile(r"\s*[|｜│]\s*|\s+[ㅣᅵ]\s*|\s+[-–—]\s+|\s*[-–—]\s+(?=[A-Za-z가-힣])")
-QUOTE = re.compile(r"[「『‘'\"“]([^」』’'\"”]{1,60})[」』’'\"”]")
+SEP = re.compile(r"\s*[|｜│ㅣᅵ]\s*|\s+[-–—]\s+|\s*[-–—]\s+(?=[A-Za-z가-힣])")
+QUOTE = re.compile(r"「([^」]{1,60})」|『([^』]{1,60})』|‘([^’]{1,60})’|“([^”]{1,60})”|\"([^\"]{1,60})\"|(?<![A-Za-z])'([^']{1,60})'(?![A-Za-z])")
+LEAD_BOX = re.compile(r"^\s*\[[^\]]{1,30}\]\s*(?=\S)")
 LEFT = " \t-–—:|｜·•~.,!?…*_"
 RIGHT = " \t-–—:|｜·•~,*_"
 
@@ -116,13 +119,14 @@ def song_title(raw: str, names: list[str]) -> str:
         s2 = TAG_WORD.sub(" ", seg)
         for n in sorted({x for x in names if x}, key=len, reverse=True):
             s2 = re.sub(r"\(?\s*" + re.escape(n) + r"\s*\)?(?:\s*신곡)?", " ", s2, flags=re.I)
-        s2 = re.sub(r"\(\s*\)|\[\s*\]", " ", s2)
+        s2 = LEAD_BOX.sub("", re.sub(r"\(\s*\)|\[\s*\]", " ", s2))
         s2 = re.sub(r"\s+", " ", s2).lstrip(LEFT).rstrip(RIGHT)
         if not s2 or re.fullmatch(r"(?:신곡|new|official|ai\s*\S*)", s2, re.I) or GENRE_ONLY.fullmatch(s2):
             continue
         cleaned.append((s2, marked))
     if not cleaned:
-        return re.sub(r"\s+", " ", t).strip(LEFT)
+        q = QUOTE.search(t)
+        return next(g for g in q.groups() if g) if q else re.sub(r"\s+", " ", t).strip(LEFT)
     pick = cleaned[0][0]
     marked = [s for s, m in cleaned if m]
     if marked and marked[0] != pick and _plain_len(marked[0]) < _plain_len(pick):
@@ -130,19 +134,25 @@ def song_title(raw: str, names: list[str]) -> str:
     short = [s for s, _ in cleaned[1:] if _plain_len(s) <= 10]
     if _plain_len(pick) > 20 and short:
         pick = short[0]                        # '긴 소개 문구 - 곡명' 꼴
+    quoted = False
     q = QUOTE.search(pick)
-    if q and len(pick) - len(q.group(0)) <= 12:
-        pick = q.group(1)                      # 아티스트 '곡명' 꼴
+    if q and (len(pick) - len(q.group(0)) <= 12 or q.start() == 0):
+        pick = next(g for g in q.groups() if g)  # 아티스트 '곡명' 꼴, 또는 "곡명" 뒤 소개
+        quoted = True
     b = re.search(r"\[([^\]]{1,40})\]", pick)
     if b and re.search(r"신곡|의\s*$", pick[:b.start()]):
         pick = b.group(1)                      # ChaeA의 신곡 [곡명]
     m = re.match(r"^(.+?\([A-Za-z][^)]*\))\s+[가-힣].*$", pick)
     if m:
         pick = m.group(1)                      # 곡명 (English) 뒤에 붙은 한 줄 소개를 뗌
-    m = re.match(r"^(.{2,20}?[!?])\s+[가-힣].{6,}$", pick)
+    m = None if quoted else re.match(r"^(.{2,20}?[!?])\s+[가-힣].{6,}$", pick)
     if m:
         pick = m.group(1)                      # 곡명! 뒤에 붙은 한 줄 소개를 뗌
-    return pick.lstrip(LEFT).rstrip(RIGHT)
+    pick = pick.lstrip(LEFT).rstrip(RIGHT)
+    if not pick:
+        q = QUOTE.search(t)
+        pick = next(g for g in q.groups() if g) if q else re.sub(r"\s+", " ", t).strip(LEFT)
+    return pick
 
 
 DESC_TITLE = re.compile(r"^[\s\-•·*🎵🎶🎧🎼]*(?:title|track|song|곡명|제목)\s*[:：]\s*(.{1,60}?)\s*$", re.I | re.M)
@@ -169,19 +179,16 @@ def assign(cands: list[dict], title: str, desc: str) -> dict | None:
     """한 채널의 승인 행 가운데 이 영상의 창작자를 고른다."""
     if len(cands) == 1 and not cands[0]["match"]:
         return cands[0]
-    low_t, low_d = title.casefold(), desc.casefold()
+    def hit(words, text):
+        return any(re.search(w, text, re.I) for w in words)
     for c in cands:
-        if any(w.casefold() in low_t for w in c["match"]):
+        if hit(c["match"], title):
             return c
     m = re.search(r"(?:노래|vocal|보컬|singer)\s*[:：]\s*([^\n]+)", desc, re.I)
     if m:
-        line = m.group(1).casefold()
         for c in cands:
-            if any(w.casefold() in line for w in c["match"]):
+            if hit([w.lstrip("^") for w in c["match"]], m.group(1)):
                 return c
-    for c in cands:
-        if c["match"] and any(w.casefold() in low_d for w in c["match"]):
-            return c
     free = [c for c in cands if not c["match"]]
     return free[0] if free else None
 
@@ -216,7 +223,8 @@ def collect(key: str, today: dt.date) -> dict:
             if not token or any(gd and gd < F.FIRST_DAY for _, gd in got):
                 break
         names = [c["creator"] for c in by_ch[cid]] + [re.sub(r"\s*\(.*\)", "", c["creator"]) for c in by_ch[cid]]
-        names += [w for c in by_ch[cid] for w in c["match"]]
+        names += [w.lstrip("^") for c in by_ch[cid] for w in c["match"]]
+        names += [w for w in re.split(r"[\s|·—-]+", by_ch[cid][0].get("channel_title", "")) if len(w) >= 3]
         for vid, v in F.videos(ups, key, "snippet,statistics,contentDetails").items():
             sn, cd = v.get("snippet", {}), v.get("contentDetails", {})
             raw = sn.get("title", "").strip()
@@ -224,7 +232,8 @@ def collect(key: str, today: dt.date) -> dict:
             d = F.kst_day(sn.get("publishedAt", ""))
             sec = F.seconds(cd.get("duration", ""))
             views = int(v.get("statistics", {}).get("viewCount", 0) or 0)
-            names_ch = names + [sn.get("channelTitle", "")]
+            names_ch = names + [sn.get("channelTitle", "")] + [
+                w for w in re.split(r"[\s|·—()-]+", sn.get("channelTitle", "")) if len(w) >= 3 and (F.HANGUL.search(w) or w.isupper())]
             why = None
             if vid in skip["video"]:
                 why = "제외 목록"
@@ -234,7 +243,7 @@ def collect(key: str, today: dt.date) -> dict:
                 why = "라이브 방송"
             elif not MIN_SEC <= sec <= MAX_SEC:
                 why = "길이(1분 30초 미만·12분 넘음)"
-            elif F.DROP_TITLE.search(t) or F.NOT_MUSIC.search(t):
+            elif F.DROP_TITLE.search(t) or F.NOT_MUSIC.search(t) or NOT_SONG.search(t):
                 why = "제목(커버·모음·티저·라이브·강좌 등)"
             elif not F.HANGUL.search(t) or (F.KANA.search(t) and not F.HANGUL.search(t)):
                 why = "제목에 한글 없음(다른 언어)"
@@ -257,10 +266,21 @@ def collect(key: str, today: dt.date) -> dict:
                 review.append({"why": "드라마 회차일 수 있음(넣지 않음)", "video": vid, "raw": raw, "creator": c["creator"],
                                "day": d.isoformat(), "enough": views >= F.MIN_VIEWS})
                 continue
+            declared = declared_title(sn.get("description", ""))
             found.append({"video": vid, "raw": raw, "creator": c["creator"], "day": d.isoformat(), "sec": sec,
-                          "views": views, "music": music,
-                          "title": titles.get(vid) or declared_title(sn.get("description", "")) or song_title(raw, names_ch),
+                          "views": views, "music": music, "names": names_ch, "fixed": titles.get(vid) or declared,
+                          "title": titles.get(vid) or declared or song_title(raw, names_ch),
                           "titled": vid in titles})
+
+    # 여러 곡에 똑같이 붙는 머리말(예: '힐링음악 | 곡명', '도망친 개 OST｜곡명')은 곡명이 아니다: 빼고 다시 뽑는다
+    per: dict[tuple, int] = {}
+    for f in found:
+        per[(f["creator"], title_key(f["title"]))] = per.get((f["creator"], title_key(f["title"])), 0) + 1
+    for f in found:
+        if not f["fixed"] and per[(f["creator"], title_key(f["title"]))] >= 3:
+            again = song_title(f["raw"], f["names"] + [f["title"]])
+            if again and title_key(again) != title_key(f["title"]):
+                f["title"] = again
 
     # 손으로 넣는 곡: 투고·기업·운영자 곡은 그대로, 그 밖에는 승인한 창작자 곡만
     approved = {c["creator"] for c in on}
@@ -272,20 +292,25 @@ def collect(key: str, today: dt.date) -> dict:
             gone_manual.append(s)
     manual_v = {s["video"] for s in keep_manual}
 
-    # 같은 곡 다시 올림: 창작자·곡명이 같으면 먼저 공개된 것만 (손으로 넣은 곡이 있으면 그것)
-    seen: dict[tuple, str] = {}
-    for s in sorted(keep_manual, key=lambda s: s["released"]):
-        seen.setdefault((s["creator"], title_key(s["title"])), s["video"])
-    autos, dupes = [], []
-    for f in sorted(found, key=lambda f: (f["day"], f["video"])):
+    # 같은 곡 다시 올림(MV 재공개·가사 영상 등): 창작자·곡명이 같으면 영상 하나만 센다.
+    # 손으로 넣은 곡이 있으면 그것, 없으면 조회수가 가장 많은 영상. 발매일은 가장 먼저 공개된 날.
+    manual_keys = {(s["creator"], title_key(s["title"])): s["video"] for s in keep_manual}
+    groups: dict[tuple, list] = {}
+    for f in found:
         if f["video"] in manual_v:
             continue
-        k = (f["creator"], title_key(f["title"]))
-        if k[1] and k in seen:
-            dupes.append({**f, "same": seen[k]})
+        groups.setdefault((f["creator"], title_key(f["title"]) or f["video"]), []).append(f)
+    autos, dupes = [], []
+    for k, g in groups.items():
+        g.sort(key=lambda f: (-f["views"], f["day"]))
+        if k in manual_keys:
+            dupes += [{**f, "same": manual_keys[k]} for f in g]
             continue
-        seen[k] = f["video"]
-        autos.append(f)
+        best = dict(g[0])
+        best["day"] = min(f["day"] for f in g)
+        autos.append(best)
+        dupes += [{**f, "same": best["video"]} for f in g[1:]]
+    autos.sort(key=lambda f: (f["creator"], f["day"]))
 
     rows = []
     for s in keep_manual:
