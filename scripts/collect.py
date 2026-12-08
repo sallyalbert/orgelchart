@@ -92,7 +92,7 @@ HASH = re.compile(r"#[^\s#]+")
 GENRE_EN = re.compile(r"korean\s*(?:gugak\s*)?fusion\s*(?:pop|music|hip-?hop)?|virtual\s*k-?pop|k-?pop\s*아이돌", re.I)
 GENRE_ONLY = re.compile(r"(?:국악|감성|퓨전|팝|록|락|힙합|트로트|트롯|발라드|댄스|포크|조선|인디|밴드|노래|음악|\s)+")
 SEP = re.compile(r"\s*[|｜│ㅣᅵ]\s*|\s+[-–—]\s+|\s*[-–—]\s+(?=[A-Za-z가-힣])")
-QUOTE = re.compile(r"「([^」]{1,60})」|『([^』]{1,60})』|‘([^’]{1,60})’|“([^”]{1,60})”|\"([^\"]{1,60})\"|(?<![A-Za-z])'([^']{1,60})'(?![A-Za-z])")
+QUOTE = re.compile(r"「([^」]{1,60})」|『([^』]{1,60})』|‘([^’]{1,60})’|“([^”]{1,60})”|\"([^\"]{1,60})\"|(?<![A-Za-z])'((?:[^']|'(?=[A-Za-z])){1,60})'(?![A-Za-z])")
 LEAD_BOX = re.compile(r"^\s*\[[^\]]{1,30}\]\s*(?=\S)")
 LEFT = " \t-–—:|｜·•~.,!?…*_"
 RIGHT = " \t-–—:|｜·•~,*_"
@@ -281,6 +281,8 @@ def collect(key: str, today: dt.date) -> dict:
                                "day": d.isoformat(), "enough": views >= F.MIN_VIEWS})
                 continue
             declared = declared_title(sn.get("description", ""))
+            if declared and SEP.search(declared):
+                declared = song_title(declared, names_ch)
             found.append({"video": vid, "raw": raw, "creator": c["creator"], "day": d.isoformat(), "sec": sec,
                           "views": views, "music": music, "names": names_ch, "fixed": titles.get(vid) or declared,
                           "title": titles.get(vid) or declared or song_title(raw, names_ch),
@@ -371,7 +373,8 @@ def top_songs(key: str) -> dict:
             t = unicodedata.normalize("NFKC", raw)
             sec = F.seconds(cd.get("duration", ""))
             if (not MIN_SEC <= sec <= MAX_SEC or F.DROP_TITLE.search(t) or F.NOT_MUSIC.search(t) or NOT_SONG.search(t)
-                    or not korean_song(sn, t) or sn.get("liveBroadcastContent", "none") != "none"):
+                    or not korean_song(sn, t) or sn.get("liveBroadcastContent", "none") != "none"
+                    or (F.MAYBE_DRAMA.search(t) and not F.MUSIC_STRONG.search(t))):
                 continue
             c = assign(rows, t, sn.get("description", ""))
             if c is None or any(w.casefold() in t.casefold() for w in c["exclude"]):
