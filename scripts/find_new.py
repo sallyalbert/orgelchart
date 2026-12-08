@@ -31,6 +31,8 @@
   python3 scripts/find_new.py --days 14          검색 기간(기본 28일)
   python3 scripts/find_new.py --wide             6/23 이후 전체 검색(매달 첫 일요일에는 저절로)
   python3 scripts/find_new.py --explain <영상 주소나 ID> ...   그 곡이 왜 후보에 없는지 build/explain.md에 씀
+  python3 scripts/find_new.py --recheck 2026-10-14 [--also <영상> ...]   차트 창작자 채널(과 --also 영상의 채널)의
+      그 날 이후 업로드를 빠짐없이 build/recheck.md에 씀(신곡 차트 다시 고르기용, 메일 없음, 숫자 없음)
 """
 
 from __future__ import annotations
@@ -536,6 +538,45 @@ def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
     return f"# 후보 누락 확인 ({today})\n\n" + "\n".join(out)
 
 
+def recheck(key: str, today: dt.date, since: dt.date, also: list[str]) -> str:
+    """신곡 차트 다시 고르기(2026-12-09): 차트 창작자 채널마다 since 이후 업로드를 모두 적는다.
+    조회수 숫자는 적지 않고 '5천 미만' 표시만 단다(YouTube API 정책)."""
+    songs = S.load()
+    skip = load_skip()
+    in_chart = {s["video"]: s for s in songs if s["video"]}
+    meta = videos(list(in_chart), key, "snippet")
+    ch_creator: dict[str, str] = {}
+    corp_ch = set()
+    for s in songs:
+        cid = meta.get(s["video"], {}).get("snippet", {}).get("channelId")
+        if cid:
+            ch_creator.setdefault(cid, s["creator"] or s["artist"])
+            if s.get("kind") == "corp":
+                corp_ch.add(cid)
+    extra = videos(also, key, "snippet") if also else {}
+    extra_ch = [v["snippet"]["channelId"] for v in extra.values() if v.get("snippet", {}).get("channelId")]
+    order = [c for c in ch_creator if c not in corp_ch and c not in skip["channel"]]
+    order += [c for c in dict.fromkeys(extra_ch) if c not in order]
+    chs = channels(order, key)
+    out = [f"# 신곡 차트 다시 고르기: {since} 이후 업로드 ({today})\n",
+           "표시: 곡목록에 있음 / 5천 미만 / 제외어·노래 아님·길이(쇼츠 등) / 제외 목록. 숫자는 적지 않음.\n"]
+    for cid in order:
+        rows = [x for x in channel_songs(cid, key, 4, today, set(in_chart)) if x["day"] >= since]
+        name = chs.get(cid, {}).get("snippet", {}).get("title", cid)
+        who = ch_creator.get(cid)
+        head = f"## {who} — 채널 {name}" if who else f"## (새 창작자) 채널 {name}"
+        head += f" · {channel_link(chs.get(cid), cid)}"
+        body = []
+        for x in sorted(rows, key=lambda r: r["day"]):
+            fl = list(x["flags"])
+            if x["id"] in skip["video"]:
+                fl.append("제외 목록")
+            body.append(f"- {x['day'].isoformat()} | {x['title']} | {x['sec'] // 60}:{x['sec'] % 60:02d} | "
+                        f"{', '.join(fl) if fl else '-'} | https://www.youtube.com/watch?v={x['id']}")
+        out.append(head + f" ({len(rows)}개)\n" + ("\n".join(body) if body else "- 없음") + "\n")
+    return "\n".join(out)
+
+
 def send(key: str, to: str, msg: dict, idem: str) -> None:
     body = json.dumps({"from": FROM, "to": [to], "subject": msg["subject"], "text": msg["text"]}).encode("utf-8")
     req = urllib.request.Request("https://api.resend.com/emails", data=body, method="POST", headers={
@@ -561,12 +602,23 @@ def main(argv=None) -> int:
     ap.add_argument("--days", type=int, default=SEARCH_DAYS, help=f"검색 기간(일). 기본 {SEARCH_DAYS}")
     ap.add_argument("--wide", action="store_true", help="6/23 이후 전체 검색 (매달 첫 일요일에는 저절로)")
     ap.add_argument("--explain", nargs="+", metavar="영상", help="이 영상들이 왜 후보에 없는지 확인 (메일 없음)")
+    ap.add_argument("--recheck", metavar="YYYY-MM-DD", help="이 날 이후 차트 창작자 채널 업로드를 모두 build/recheck.md에 (메일 없음)")
+    ap.add_argument("--also", nargs="*", default=[], metavar="영상", help="--recheck에 더해 볼 채널의 영상 주소나 ID")
     a = ap.parse_args(argv)
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
     if not key:
         print("멈춤: YOUTUBE_API_KEY가 없습니다")
         return 2
     today = dt.datetime.now(KST).date()
+    if a.recheck:
+        since = dt.date.fromisoformat(a.recheck)
+        also = [S.video_id(x) or x for x in a.also]
+        text = recheck(key, today, since, also)
+        out = S.ROOT / "build" / "recheck.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(f"{since} 이후 업로드를 build/recheck.md에 썼습니다. 할당량: 일반 {Quota.units}")
+        return 0
     if a.explain:
         ids = [S.video_id(x) or x for x in a.explain]
         text = explain(key, today, a.days, ids)
