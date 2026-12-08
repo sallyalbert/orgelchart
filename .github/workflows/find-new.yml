@@ -34,6 +34,10 @@ on:
         description: "recheck에 더해 볼 채널의 영상 ID(띄어쓰기로)"
         required: false
         default: ""
+      views:
+        description: "이 영상 ID들(띄어쓰기로)의 지금 조회수만 파일로 받기(운영자 시트용, 하루 뒤 지워짐)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -51,6 +55,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 조회수 받기 (views 때만)
+        if: ${{ inputs.views }}
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          IDS: ${{ inputs.views }}
+        run: python3 scripts/find_new.py --views $IDS
+      - name: 조회수 파일
+        if: ${{ inputs.views }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: views
+          path: build/views_snapshot.json
+          retention-days: 1
       - name: 신곡 차트 다시 고르기 목록 (recheck 때만)
         if: ${{ inputs.recheck }}
         env:
@@ -66,7 +83,7 @@ jobs:
           path: build/recheck.md
           retention-days: 1
       - name: 신곡 후보 찾기
-        if: ${{ !inputs.recheck }}
+        if: ${{ !inputs.recheck && !inputs.views }}
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
