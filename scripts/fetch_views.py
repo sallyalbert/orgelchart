@@ -101,7 +101,7 @@ def main(argv=None) -> int:
     ap.add_argument("--mock", type=Path, help="시험용: 이 jsonl의 total 값을 조회수로 쓴다(API를 부르지 않음)")
     a = ap.parse_args(argv)
     try:
-        songs = S.load()
+        songs = S.load_all()
     except ValueError as e:
         print("멈춤:", e)
         return 2

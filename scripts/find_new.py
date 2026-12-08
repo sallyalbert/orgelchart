@@ -271,10 +271,19 @@ def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
             ch_name[cid] = s["creator"] or s["artist"]
             if s.get("kind") == "corp":
                 corp_ch.add(cid)
-    known_ch = set(ch_count)
-    watch_ch = known_ch - corp_ch - skip["channel"]
+    # 창작자 목록(data/creators.csv)에 있는 채널은 승인 여부와 상관없이 '이미 아는 채널'이다 (2026-12-09 자동 수록)
+    creators_ch = set()
+    cpath = S.ROOT / "data" / "creators.csv"
+    if cpath.exists():
+        with open(cpath, encoding="utf-8-sig", newline="") as f:
+            for r in csv.DictReader(f):
+                if (r.get("channel") or "").strip():
+                    creators_ch.add(r["channel"].strip())
+                    ch_name.setdefault(r["channel"].strip(), (r.get("creator") or "").strip())
+    known_ch = set(ch_count) | creators_ch
+    watch_ch = set()   # 아는 채널의 새 곡은 collect.py(자동 수록)가 맡으므로 여기서는 보지 않는다
 
-    # 2. 기존 채널의 최근 업로드
+    # 2. (자동 수록 전에는 기존 채널의 최근 업로드를 여기서 봤다)
     since_new = today - dt.timedelta(days=KNOWN_DAYS)
     pool: dict[str, set] = {}             # 영상 ID → 찾은 경로
     missing_ch = []
@@ -329,7 +338,7 @@ def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
         musical = known or strong or sn.get("categoryId") == "10"
         # 기존 창작자라도 제목에 한글이 없고 영상 언어가 한국어 아닌 다른 말로 적혀 있으면 뺌(인도네시아어 곡 등, 12/5)
         korean = lang.startswith("ko") or bool(HANGUL.search(title)) or (known and not KANA.search(title) and not lang)
-        if (cid in skip["channel"] or cid in corp_ch or cname.lower() in skip["name"] or not d or d < FIRST_DAY
+        if (known or cid in skip["channel"] or cid in corp_ch or cname.lower() in skip["name"] or not d or d < FIRST_DAY
                 or (known and d < since_new)
                 or DROP_TITLE.search(title) or not 61 <= sec <= 720
                 or sn.get("categoryId") == "25" or NOT_MUSIC.search(title) or (MAYBE_DRAMA.search(title) and not strong)
@@ -405,39 +414,53 @@ def line(r: dict, show_count: bool = True) -> str:
 
 
 def compose(res: dict) -> dict:
-    n = len(res["known"]) + len(res["new"]) + len(res["unsure"])
     day = dt.date.fromisoformat(res["today"])
-    subject = f"[오르골 차트] 신곡 후보 {n}곡 ({day.month}/{day.day})"
-    period = ("이번 달 첫 일요일이라 6/23 이후 전체를" if res.get("wide") else f"지난 {res['days']}일 동안 올라온 영상을")
-    parts = [f"{period} 검색어 {res['terms']}개로 찾고, 차트에 있는 창작자 {res['channels']}채널의 "
-             f"최근 4주 업로드를 살펴봤습니다(기업 홍보곡 채널은 뺌). 조회수 {MIN_VIEWS:,}회 이상인 곡만 후보로 올렸고, 조회수순입니다."]
-    secs = [
-        ("차트에 있는 창작자의 새 곡", "", res["known"], True),
-        ("새 창작자 후보 (AI 표시 있음)", "같은 채널의 다른 곡도 조회수순으로 2곡까지 붙였습니다. "
-         "기준(조회수 상위 2곡 + 최근 4주 신곡 1곡)으로 골라 주세요.\n",
-         res["new"], True),
-        ("AI 표시를 찾지 못한 곡 (직접 확인)", "", res["unsure"], True),
-        ("지켜볼 곡: 차트에 있는 창작자의 새 곡, 아직 5천 회 미만", "", res["watch"], False),
-    ]
+    auto = res.get("auto", {})
+    fresh = auto.get("fresh", [])
+    soon = auto.get("soon", [])
+    review = auto.get("review", [])
+    n = len(res["new"]) + len(res["unsure"])
+    subject = f"[오르골 차트] 이번 주 새로 들어온 곡 {len(fresh)}곡 · 새 창작자 후보 {n}곡 ({day.month}/{day.day})"
+    parts = ["승인한 창작자의 곡은 기준을 통과하면 저절로 차트에 들어갑니다(자동 수록). "
+             "이 메일은 그 가운데 지난 7일 동안 새로 나온 곡과, 확인이 필요한 것, 새 창작자 후보를 알려 드립니다. "
+             "조회수 숫자는 YouTube API 정책 때문에 넣지 않았습니다."]
     k = 0
-    for title, lead, rows, cnt in secs:
+    if fresh:
+        k += 1
+        parts.append(f"── {k}. 이번 주 새로 들어온 곡 (지난 7일 공개, 5천 회 이상) ──\n"
+                     "곡명이 틀렸거나 노래가 아닌 영상이 섞였으면 Claude에게 알려 주세요.\n" + "\n".join(
+                         f"- {a['creator']} 「{a['title']}」 · {dt.date.fromisoformat(a['day']).month}/{dt.date.fromisoformat(a['day']).day} 공개"
+                         f"\n  https://www.youtube.com/watch?v={a['video']}" for a in fresh))
+    if soon:
+        k += 1
+        parts.append(f"── {k}. 지난 7일 공개, 아직 5천 회 미만 ({len(soon)}곡) ──\n"
+                     "5천 회를 넘으면 저절로 들어갑니다.\n" + "\n".join(f"- {a['creator']} 「{a['title']}」" for a in soon[:20])
+                     + (f"\n(외 {len(soon) - 20}곡)" if len(soon) > 20 else ""))
+    if review:
+        k += 1
+        parts.append(f"── {k}. 확인할 것 (넣지 않았음) ──\n"
+                     "승인한 채널에 올라왔지만 누가 불렀는지 모르거나 드라마 회차일 수 있는 영상입니다. 넣을 것이 있으면 알려 주세요.\n"
+                     + "\n".join(f"- {r['why']}: {r.get('channel') or r.get('creator', '')} · {r.get('raw', '')}"
+                                  + (f"\n  https://www.youtube.com/watch?v={r['video']}" if r.get('video') else "") for r in review[:15]))
+    period = ("이번 달 첫 일요일이라 6/23 이후 전체를" if res.get("wide") else f"지난 {res['days']}일 동안 올라온 영상을")
+    secs = [
+        ("새 창작자 후보 (AI 표시 있음)", "창작자 목록에 없는 채널입니다. 같은 채널의 다른 곡도 조회수순으로 2곡까지 붙였습니다. "
+         "승인하면 이 채널의 곡이 기준에 따라 저절로 들어갑니다.\n", res["new"]),
+        ("AI 표시를 찾지 못한 새 채널 (직접 확인)", "", res["unsure"]),
+    ]
+    for title, lead, rows in secs:
         if rows:
             k += 1
             cut = rows[:15] if title.startswith("AI 표시를") else rows
             tail = f"\n(외 {len(rows) - len(cut)}곡은 줄였습니다)" if len(cut) < len(rows) else ""
-            parts.append(f"── {k}. {title} ──\n{lead}" + "\n".join(line(r, show_count=cnt) for r in cut) + tail)
-    if not n and not res["watch"]:
-        parts.append("이번 주에는 새 후보가 없습니다.")
-    parts.append("확인할 것: 사람이 부른 곡이 아닌지(AI 아이돌·AI 가수), 커버·다른 언어 버전이 아닌지, "
-                 "수노 무료 플랜(v6-mini) 곡이 아닌지, 창작자별 곡 수(12월까지 3곡).")
-    parts.append("넣을 곡은 Claude에게 '이 곡 추가해 줘'라고 하시면 됩니다. 앞으로 보지 않을 곡이나 채널은 알려 주시면 "
-                 "data/skip.csv에 넣어 다음부터 목록에서 뺍니다. 검색어는 data/search_terms.txt에서 바꿉니다.")
-    if res["missing_channels"]:
-        parts.append("업로드 목록을 읽지 못한 채널: " + ", ".join(res["missing_channels"]))
-    parts.append("조회수 숫자는 YouTube API 정책 때문에 넣지 않았습니다. "
-                 "이 메일은 깃허브 Actions가 매주 일요일 오전에 자동으로 보냅니다.")
-    return {"subject": subject, "text": "\n\n".join(parts) + "\n", "count": n}
-
+            parts.append(f"── {k}. {title} ──\n{period} 검색어 {res['terms']}개로 찾았습니다. {lead}"
+                         + "\n".join(line(r, show_count=True) for r in cut) + tail)
+    if not (fresh or soon or review or n):
+        parts.append("이번 주에는 새로 들어온 곡도, 새 창작자 후보도 없습니다.")
+    parts.append("할 수 있는 말: '○○ 채널 승인해 줘', '○○는 앞으로 보지 않을래', '이 영상 빼 줘', '곡명을 ○○로 고쳐 줘'. "
+                 "Claude가 data/creators.csv·skip.csv·titles.csv를 고칩니다.")
+    parts.append("이 메일은 깃허브 Actions가 매주 일요일 오전에 자동으로 보냅니다.")
+    return {"subject": subject, "text": "\n\n".join(parts) + "\n", "count": n + len(fresh)}
 
 def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
     """주어진 영상이 차트·후보에 없는 까닭을 규칙 하나하나로 적는다(조회수 숫자는 적지 않음)"""
@@ -577,12 +600,24 @@ def main(argv=None) -> int:
         return 0
     wide = a.wide or (today.weekday() == 6 and today.day <= 7)   # 매달 첫 일요일
     res = find(key, today, a.days, wide)
+    try:
+        import collect as C   # 순환 가져오기를 피하려고 여기서 (collect가 find_new를 쓴다)
+        got = C.collect(key, today)
+        week_ago = (today - dt.timedelta(days=7)).isoformat()
+        month_ago = (today - dt.timedelta(days=28)).isoformat()
+        recent = [x for x in got["autos"] if x["day"] >= week_ago]
+        res["auto"] = {"fresh": [x for x in recent if x["views"] >= MIN_VIEWS],
+                       "soon": [x for x in recent if x["views"] < MIN_VIEWS],
+                       "review": [r for r in got["review"] if r.get("day", "") >= month_ago]}
+    except Exception as e:  # 자동 수록 목록을 못 만들어도 새 창작자 후보 메일은 보낸다
+        print(f"::warning::자동 수록 목록을 만들지 못했습니다: {e}")
+        res["auto"] = {}
     msg = compose(res)
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
     OUT_MD.write_text(f"제목: {msg['subject']}\n\n{msg['text']}", encoding="utf-8")
     # 공개 기록에는 개수만
     print(("6/23 이후 전체 검색. " if wide else f"지난 {a.days}일 검색. ") + f"살펴본 영상 {res['looked']}개 (규칙으로 뺀 것 {res['dropped']}개) → 후보 {msg['count']}곡"
-          f" (기존 창작자 {len(res['known'])}, 새 창작자 {len(res['new'])}, 확인 필요 {len(res['unsure'])}),"
+          f" (새로 들어온 곡 {len(res.get('auto', {}).get('fresh', []))}, 새 창작자 {len(res['new'])}, 확인 필요 {len(res['unsure'])}),"
           f" 지켜볼 곡 {len(res['watch'])}곡. 할당량: 일반 {Quota.units}, 검색 {Quota.searches}.")
     if a.dry_run:
         print("시험 실행이라 메일은 보내지 않았습니다")

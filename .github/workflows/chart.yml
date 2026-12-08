@@ -20,7 +20,7 @@ on:
     - cron: "41 0 * * *"  # 00:41 UTC = 오전 9시 41분(한국 시간). 정각은 깃허브 예약 실행이 몰려 크게 늦거나 건너뛰어서(12/4 12시간 지연, 12/5 안 돎) 비킴. 화면 문구는 그대로 '오전 10시'
   push:
     branches: [main]       # 곡 목록·사이트·스크립트를 고쳐 main에 합치면 바로 한 번 돈다(정식 배포 15크레딧)
-    paths: [".github/workflows/chart.yml", "scripts/**", "data/songs.csv", "site/**", "netlify/**", "netlify.toml"]
+    paths: [".github/workflows/chart.yml", "scripts/**", "data/songs.csv", "data/creators.csv", "data/titles.csv", "data/skip.csv", "site/**", "netlify/**", "netlify.toml"]
   workflow_dispatch:
     inputs:
       announce_week:
@@ -31,8 +31,9 @@ on:
 env:
   # production: orgelchart.com에 올리고 월요일 기록을 main에 커밋한다 (2026-12-04 전환)
   # preview: 미리보기 주소(preview--<사이트 이름>.netlify.app, 네티파이 로그인 필요)에만 올리고 아무것도 커밋하지 않는다
-  DEPLOY_MODE: production
-  CHART_REF: main            # 차트를 만들 브랜치
+  # main에서 돌면 정식 배포, 다른 브랜치에서 손으로 돌리면 미리보기 (2026-12-09)
+  DEPLOY_MODE: ${{ github.ref_name == 'main' && 'production' || 'preview' }}
+  CHART_REF: ${{ github.ref_name }}            # 차트를 만들 브랜치
   NETLIFY_CLI: netlify-cli@27
 
 permissions:
@@ -70,6 +71,20 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: 자동 수록 곡 모으기 (승인한 창작자의 곡, 2026-12-09)
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 scripts/collect.py
+
+      - name: 자동 수록 확인 파일 (운영자용, 사흘 뒤 지워짐)
+        uses: actions/upload-artifact@v4
+        with:
+          name: collect
+          path: |
+            build/collect.md
+            build/collect.json
+          retention-days: 3
+
       - name: 조회수 받기 (YouTube API)
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
@@ -81,6 +96,14 @@ jobs:
         run: |
           if [ -n "$AW" ]; then python3 scripts/build_charts.py --announce-week "$AW"
           else python3 scripts/build_charts.py; fi
+
+      - name: (미리보기 때만) 차트 결과 파일
+        if: env.DEPLOY_MODE == 'preview'
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-chart
+          path: site/data/chart.json
+          retention-days: 1
 
       - name: 월요일 카드 만들기
         if: hashFiles('build/announce.json') != ''
