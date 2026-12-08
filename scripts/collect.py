@@ -49,7 +49,8 @@ OUT_MD = S.ROOT / "build" / "collect.md"
 OUT_JSON = S.ROOT / "build" / "collect.json"
 MIN_SEC, MAX_SEC = 90, 720
 NOT_SONG = re.compile(r"소개합니다|introducing|논란|축제|universe\s*film|concept\s*film|character\s*film|세계관|"
-                      r"short\s*film|cinematic\s*short|888\s*hz|\d+\s*hz|좀비\s*활극|ファンメイド|팬\s*메이드", re.I)
+                      r"short\s*film|cinematic\s*short|888\s*hz|\d+\s*hz|좀비\s*활극|ファンメイド|팬\s*메이드|공지|대회|정해\s*주세요|"
+                      r"이벤트|안내\s*영상|구독자\s*\d|감사\s*인사|q\s*&\s*a|라이브\s*방송", re.I)
 PAGES = 12                      # 채널마다 업로드 목록을 50개씩 몇 쪽까지(6/23 이전이 나오면 멈춤)
 
 

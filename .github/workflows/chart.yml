@@ -97,6 +97,14 @@ jobs:
           if [ -n "$AW" ]; then python3 scripts/build_charts.py --announce-week "$AW"
           else python3 scripts/build_charts.py; fi
 
+      - name: (미리보기 때만) 차트 결과 파일
+        if: env.DEPLOY_MODE == 'preview'
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-chart
+          path: site/data/chart.json
+          retention-days: 1
+
       - name: 월요일 카드 만들기
         if: hashFiles('build/announce.json') != ''
         run: |
