@@ -26,6 +26,10 @@ on:
         description: "검색 기간(일)"
         required: false
         default: "28"
+      top:
+        description: "창작자마다 대표곡과 조회수만 받기(운영자 시트용, 하루 뒤 지워짐): y"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -43,7 +47,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: 창작자 대표곡 (top 때만)
+        if: ${{ inputs.top == 'y' }}
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 scripts/collect.py --top
+      - name: 대표곡 파일
+        if: ${{ inputs.top == 'y' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: top
+          path: build/top.json
+          retention-days: 1
       - name: 신곡 후보 찾기
+        if: ${{ inputs.top != 'y' }}
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}

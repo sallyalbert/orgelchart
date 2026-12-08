@@ -327,6 +327,53 @@ def collect(key: str, today: dt.date) -> dict:
             "dropped": dropped, "gone_manual": gone_manual, "creators_on": len(on), "manual": len(keep_manual)}
 
 
+def top_songs(key: str) -> dict:
+    """창작자 목록의 모든 행(승인 여부·제외 목록과 상관없이)마다 6/23 이후 대표곡(조회수가 가장 많은 곡)을 찾는다.
+    운영자 시트에 보여 주려는 것이며 차트에는 쓰지 않는다. 결과는 build/top.json에만 쓴다(하루 뒤 지워지는 파일)."""
+    creators = load_creators()
+    titles = load_titles()
+    by_ch: dict[str, list[dict]] = {}
+    for c in creators:
+        by_ch.setdefault(c["channel"], []).append(c)
+    out: dict[str, dict] = {}
+    for cid, rows in by_ch.items():
+        ups, token = [], None
+        for _ in range(PAGES):
+            q = {"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": 50}
+            if token:
+                q["pageToken"] = token
+            r = F.api("playlistItems", q, key)
+            if r.get("_missing"):
+                break
+            got = [(it["contentDetails"]["videoId"], F.kst_day(it["contentDetails"].get("videoPublishedAt", "")))
+                   for it in r.get("items", []) if it.get("contentDetails", {}).get("videoId")]
+            ups += [g for g, gd in got if gd and gd >= F.FIRST_DAY]
+            token = r.get("nextPageToken")
+            if not token or any(gd and gd < F.FIRST_DAY for _, gd in got):
+                break
+        names = [c["creator"] for c in rows] + [w.lstrip("^") for c in rows for w in c["match"]]
+        for vid, v in F.videos(ups, key, "snippet,statistics,contentDetails").items():
+            sn, cd = v.get("snippet", {}), v.get("contentDetails", {})
+            raw = sn.get("title", "").strip()
+            t = unicodedata.normalize("NFKC", raw)
+            sec = F.seconds(cd.get("duration", ""))
+            if (not MIN_SEC <= sec <= MAX_SEC or F.DROP_TITLE.search(t) or F.NOT_MUSIC.search(t) or NOT_SONG.search(t)
+                    or not F.HANGUL.search(t) or sn.get("liveBroadcastContent", "none") != "none"):
+                continue
+            c = assign(rows, t, sn.get("description", ""))
+            if c is None or any(w.casefold() in t.casefold() for w in c["exclude"]):
+                continue
+            views = int(v.get("statistics", {}).get("viewCount", 0) or 0)
+            o = out.setdefault(c["creator"], {"n5k": 0, "n": 0, "best": None})
+            o["n"] += 1
+            o["n5k"] += views >= F.MIN_VIEWS
+            if not o["best"] or views > o["best"]["views"]:
+                names_ch = names + [sn.get("channelTitle", "")]
+                o["best"] = {"video": vid, "views": views, "day": F.kst_day(sn.get("publishedAt", "")).isoformat(), "raw": raw,
+                             "title": titles.get(vid) or declared_title(sn.get("description", "")) or song_title(raw, names_ch)}
+    return out
+
+
 def write_out(res: dict) -> None:
     OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
     with open(OUT_CSV, "w", encoding="utf-8-sig", newline="") as f:
@@ -378,6 +425,7 @@ def offline() -> None:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--offline", action="store_true", help="API 없이 data/songs.csv만으로 만든다")
+    ap.add_argument("--top", action="store_true", help="창작자마다 대표곡과 조회수를 build/top.json에 (운영자 시트용, 차트에 안 씀)")
     a = ap.parse_args(argv)
     if a.offline:
         offline()
@@ -388,6 +436,13 @@ def main(argv=None) -> int:
         print("멈춤: YOUTUBE_API_KEY가 없습니다")
         return 2
     today = dt.datetime.now(F.KST).date()
+    if a.top:
+        top = top_songs(key)
+        OUT_CSV.parent.mkdir(parents=True, exist_ok=True)
+        (S.ROOT / "build" / "top.json").write_text(json.dumps({"at": dt.datetime.now(F.KST).isoformat(timespec="minutes"),
+                                                               "top": top}, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"창작자 {len(top)}팀의 대표곡을 build/top.json에 썼습니다(숫자는 로그에 남기지 않음). 할당량: 일반 {F.Quota.units}")
+        return 0
     res = collect(key, today)
     write_out(res)
     enough = sum(1 for a in res["autos"] if a["views"] >= F.MIN_VIEWS)
