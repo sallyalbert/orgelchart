@@ -7,7 +7,7 @@
   - 2026-06-23 이후 공개(한국 시간)
   - 길이 1분 30초~12분 (하이라이트·쇼츠·상황극·연주 모음을 거름)
   - 제목으로 보아 커버·모음·티저·라이브·리믹스·쇼츠·예고·강좌가 아님 (find_new.py와 같은 규칙)
-  - 제목에 한글이 있음(다른 언어 버전을 거름)
+  - 한국어 곡: 제목에 한글이 있거나, 영상 언어가 한국어이거나, 영어 제목이면 설명란이 한국어(다른 언어 버전을 거름)
   - 한 채널에 아티스트가 여럿이면 creators.csv의 match 낱말이 제목(없으면 설명란)에 있어야 하고,
     exclude 낱말이 제목에 있으면 뺌
   - 같은 창작자의 같은 곡이 다시 올라오면(MV 재공개 등) 먼저 공개된 영상만
@@ -176,6 +176,19 @@ def title_key(t: str) -> str:
 
 # ---------------------------------------------------------------- 모으기
 
+def korean_song(sn: dict, t: str) -> bool:
+    """한국어 곡인지: 제목에 한글이 있거나, 영상 언어가 한국어이거나, 영어 제목이라도 설명란(가사·소개)이 한국어면 받는다.
+    일본어 가나만 있는 제목, 영상 언어가 다른 말로 적힌 영어 제목은 뺀다(다른 언어 버전)."""
+    if F.KANA.search(t) and not F.HANGUL.search(t):
+        return False
+    if F.HANGUL.search(t):
+        return True
+    lang = (sn.get("defaultAudioLanguage") or sn.get("defaultLanguage") or "").lower()
+    if lang:
+        return lang.startswith("ko")
+    return len(F.HANGUL.findall(sn.get("description", ""))) >= 20
+
+
 def assign(cands: list[dict], title: str, desc: str) -> dict | None:
     """한 채널의 승인 행 가운데 이 영상의 창작자를 고른다."""
     if len(cands) == 1 and not cands[0]["match"]:
@@ -246,8 +259,8 @@ def collect(key: str, today: dt.date) -> dict:
                 why = "길이(1분 30초 미만·12분 넘음)"
             elif F.DROP_TITLE.search(t) or F.NOT_MUSIC.search(t) or NOT_SONG.search(t):
                 why = "제목(커버·모음·티저·라이브·강좌 등)"
-            elif not F.HANGUL.search(t) or (F.KANA.search(t) and not F.HANGUL.search(t)):
-                why = "제목에 한글 없음(다른 언어)"
+            elif not korean_song(sn, t):
+                why = "한국어 곡이 아님(다른 언어 버전 등)"
             if why:
                 dropped[why] = dropped.get(why, 0) + 1
                 continue
@@ -358,7 +371,7 @@ def top_songs(key: str) -> dict:
             t = unicodedata.normalize("NFKC", raw)
             sec = F.seconds(cd.get("duration", ""))
             if (not MIN_SEC <= sec <= MAX_SEC or F.DROP_TITLE.search(t) or F.NOT_MUSIC.search(t) or NOT_SONG.search(t)
-                    or not F.HANGUL.search(t) or sn.get("liveBroadcastContent", "none") != "none"):
+                    or not korean_song(sn, t) or sn.get("liveBroadcastContent", "none") != "none"):
                 continue
             c = assign(rows, t, sn.get("description", ""))
             if c is None or any(w.casefold() in t.casefold() for w in c["exclude"]):
