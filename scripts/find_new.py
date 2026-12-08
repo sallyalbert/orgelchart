@@ -604,7 +604,7 @@ def main(argv=None) -> int:
     ap.add_argument("--explain", nargs="+", metavar="영상", help="이 영상들이 왜 후보에 없는지 확인 (메일 없음)")
     ap.add_argument("--recheck", metavar="YYYY-MM-DD", help="이 날 이후 차트 창작자 채널 업로드를 모두 build/recheck.md에 (메일 없음)")
     ap.add_argument("--also", nargs="*", default=[], metavar="영상", help="--recheck에 더해 볼 채널의 영상 주소나 ID")
-    ap.add_argument("--views", nargs="*", metavar="영상", help="이 영상들의 지금 조회수를 build/views_snapshot.json에만 씀(운영자 시트용, 로그에는 숫자 없음)")
+    ap.add_argument("--views", metavar="영상들", help="띄어쓰기로 나눈 영상 ID들. --views='ID ID'처럼 = 로 붙여 씀. "+"이 영상들의 지금 조회수를 build/views_snapshot.json에만 씀(운영자 시트용, 로그에는 숫자 없음)")
     a = ap.parse_args(argv)
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
     if not key:
@@ -612,7 +612,7 @@ def main(argv=None) -> int:
         return 2
     today = dt.datetime.now(KST).date()
     if a.views:
-        ids = [S.video_id(x) or x for x in a.views]
+        ids = [S.video_id(x) or x for x in a.views.split()]
         got = videos(ids, key, "statistics")
         snap = {vid: int(v.get("statistics", {}).get("viewCount", 0) or 0) for vid, v in got.items()}
         out = S.ROOT / "build" / "views_snapshot.json"

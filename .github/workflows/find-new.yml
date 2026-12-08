@@ -60,7 +60,7 @@ jobs:
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           IDS: ${{ inputs.views }}
-        run: python3 scripts/find_new.py --views $IDS
+        run: python3 scripts/find_new.py --views="$IDS"
       - name: 조회수 파일
         if: ${{ inputs.views }}
         uses: actions/upload-artifact@v4
