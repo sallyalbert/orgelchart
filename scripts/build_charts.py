@@ -227,7 +227,7 @@ def main(argv=None) -> int:
     now = dt.datetime.fromisoformat(a.now).replace(tzinfo=KST) if a.now else dt.datetime.now(KST)
     today = now.date()
     try:
-        songs = S.load()
+        songs = S.load_all()
     except ValueError as e:
         print("멈춤:", e)
         return 2

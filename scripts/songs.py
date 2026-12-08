@@ -29,6 +29,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SONGS_CSV = ROOT / "data" / "songs.csv"
+ALL_CSV = ROOT / "build" / "songs_all.csv"   # collect.py가 만든 자동 수록 결과(손 곡 + 자동 곡)
 FIELDS = ["id", "url", "title", "artist", "creator", "released", "added", "sub", "corp", "op", "suno", "music", "note"]
 YT = re.compile(r"(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/)|youtu\.be/)([\w-]{11})")
 DAY = re.compile(r"^\d{4}-\d\d-\d\d$")
@@ -108,6 +109,11 @@ def load(path: Path = SONGS_CSV) -> list[dict]:
     if errs:
         raise ValueError("songs.csv에 문제가 있습니다:\n - " + "\n - ".join(errs))
     return songs
+
+
+def load_all() -> list[dict]:
+    """차트에 쓸 곡 목록. collect.py가 만든 build/songs_all.csv가 있으면 그것을, 없으면 data/songs.csv를 읽는다."""
+    return load(ALL_CSV if ALL_CSV.exists() else SONGS_CSV)
 
 
 def write(rows: list[dict], path: Path = SONGS_CSV) -> None:
