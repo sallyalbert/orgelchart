@@ -8,6 +8,7 @@
   data/songs.csv         곡 목록 원본 (조회수 없음)
   build/views.json       scripts/fetch_views.py가 그날 받은 누적 조회수 (저장소에 올리지 않음)
   data/champions.csv     역대 신곡 1위 (주·곡명·창작자만, 숫자 없음)
+  data/all_leaders.csv   주마다 누적 차트 1위 (주·곡명·창작자만, 숫자 없음). 2027-01-04 주부터 (12/9 결정)
   data/milestones.csv    투고곡 순위 소식을 이미 알렸는지 (숫자 없음)
 
 출력
@@ -15,7 +16,7 @@
   build/announce.json    월요일 발표가 있을 때 그 내용 (카드·요약용)
   build/notices.json     투고자에게 보낼 자동 메일 목록(수록 알림·순위 소식). scripts/notify.py가 보낸다
   build/summary.md       깃허브 Actions 요약
-  data/champions.csv, data/milestones.csv   월요일 발표 때 한 줄씩 더함
+  data/champions.csv, data/all_leaders.csv, data/milestones.csv   월요일 발표 때 한 줄씩 더함
 
 규칙 (2026-12-04 결정, 오르골차트 폴더의 API전환_설계.md)
   누적 차트: 2026-06-23 이후 발매곡 전체, 누적 조회수 순, 창작자당 3곡
@@ -24,6 +25,8 @@
   운영자가 찾은 곡은 조회수 5,000회 이상(투고곡은 제한 없음). 미달이면 화면에서 숨김 (수노 v6 예외는 2026-12-04에 없앰)
   매일 한 번 갱신(오전 10시 무렵), 매주 월요일 갱신 때 신곡 차트 1위를 그 전주(월~일)의 신곡 1위로 기록
   1위 기록과 배지는 정식 운영(2027-01-04 주)부터. 시범 주에는 기록하지 않음
+  누적 차트 1위도 같은 때(월요일 발표, 2027-01-04 주부터) 기록만 해 둔다. 나중에 '4주 연속 1위 졸업·명예의 전당'에 쓴다
+  (12/9 결정, 시작은 차트가 자리 잡은 뒤. 기업 홍보곡·운영자 참여 곡은 순위가 없어 1위가 되지 않음)
   투고곡(sub=y)에 음원 주소(music)가 있으면 '음원 듣기 · 플랫폼' 버튼을 붙인다 (2026-12-04)
 
   python3 scripts/build_charts.py
@@ -51,6 +54,7 @@ ANNOUNCE = ROOT / "build" / "announce.json"
 SUMMARY = ROOT / "build" / "summary.md"
 CHART = ROOT / "site" / "data" / "chart.json"
 CHAMPS = ROOT / "data" / "champions.csv"
+LEADERS = ROOT / "data" / "all_leaders.csv"
 MILES = ROOT / "data" / "milestones.csv"
 NOTICES = ROOT / "build" / "notices.json"
 CARDS = ROOT / "site" / "cards"
@@ -64,6 +68,7 @@ ANNOUNCE_HOUR = 9   # 월요일 9시 이후 갱신에서 발표. 매일 갱신�
 KST = dt.timezone(dt.timedelta(hours=9))
 ORD = ["첫째", "둘째", "셋째", "넷째", "다섯째"]
 CHAMP_F = ["week", "name", "id", "title", "artist", "creator", "url"]
+LEAD_F = ["week", "name", "id", "title", "artist", "creator", "url"]
 MILE_F = ["id", "kind", "week"]
 
 
@@ -163,14 +168,19 @@ def public(r: dict) -> dict:
 
 # ---------------------------------------------------------------- 월요일 발표
 
-def announce(all_rows, new_rows, week: str, champs: list[dict], miles: list[dict]) -> dict:
-    """그 전주(week, 월~일)의 발표. 정식 주면 신곡 1위를 기록하고, 투고곡 순위 소식을 모은다."""
+def announce(all_rows, new_rows, week: str, champs: list[dict], miles: list[dict], leaders: list[dict]) -> dict:
+    """그 전주(week, 월~일)의 발표. 정식 주면 신곡 1위와 누적 1위를 기록하고, 투고곡 순위 소식을 모은다."""
     official = week >= OFFICIAL
     top = next((r for r in new_rows if r["rank"] == 1), None)
     champ = None
     if official and top and not any(c["week"] == week for c in champs):
         champ = {"week": week, "name": week_name(week), **{k: top[k] for k in ("id", "title", "artist", "creator", "url")}}
         champs.append(champ)
+    lead_top = next((r for r in all_rows if r["rank"] == 1), None)
+    leader = None
+    if official and lead_top and not any(x["week"] == week for x in leaders):
+        leader = {"week": week, "name": week_name(week), **{k: lead_top[k] for k in ("id", "title", "artist", "creator", "url")}}
+        leaders.append(leader)
     news, notices = [], []
     done = {(m["id"], m["kind"]) for m in miles}
 
@@ -196,7 +206,17 @@ def announce(all_rows, new_rows, week: str, champs: list[dict], miles: list[dict
         note("new1", top)
     return {"week": week, "name": week_name(week), "pilot": not official, "champion": champ or (
         {k: top[k] for k in ("id", "title", "artist", "creator", "url")} if top else None), "recorded": bool(champ),
-        "news": news, "notices": notices}
+        "news": news, "notices": notices, "leader": leader, "leaderWeeks": streak(leaders, week) if leader else 0}
+
+
+def streak(leaders: list[dict], week: str) -> int:
+    """week까지 같은 곡이 누적 1위를 몇 주 연속 지켰는지 (기록이 이어진 주만 센다)"""
+    by = {x["week"]: x["id"] for x in leaders}
+    song, n, w = by.get(week), 0, week
+    while song and by.get(w) == song:
+        n += 1
+        w = add(w, -7)
+    return n
 
 
 def listed(all_rows, new_rows, miles: list[dict]) -> list[dict]:
@@ -237,7 +257,7 @@ def main(argv=None) -> int:
     views = json.loads(VIEWS.read_text(encoding="utf-8"))
 
     all_rows, new_rows, hidden, gone = build(songs, views, today)
-    champs, miles = read_csv(CHAMPS), read_csv(MILES)
+    champs, miles, leaders = read_csv(CHAMPS), read_csv(MILES), read_csv(LEADERS)
 
     # 월요일 첫 정기 갱신(오전 9시 41분)부터 그 전주를 발표한다(이미 했으면 건너뜀)
     ann = None
@@ -254,7 +274,7 @@ def main(argv=None) -> int:
         if already and not a.announce_week:
             week = None
         else:
-            ann = announce(all_rows, new_rows, week, champs, miles)
+            ann = announce(all_rows, new_rows, week, champs, miles, leaders)
 
     this_week = monday(today)
     chart = {
@@ -293,6 +313,9 @@ def main(argv=None) -> int:
         lines += ["", f"### 월요일 발표: {ann['name']}{' (시범)' if ann['pilot'] else ''}"]
         c = ann["champion"]
         lines.append(f"신곡 1위: 「{c['title']}」 · {c['artist']}" + (" — 역대 1위에 기록함" if ann["recorded"] else "") if c else "신곡 차트에 곡이 없음")
+        if ann["leader"]:
+            x = ann["leader"]
+            lines.append(f"누적 1위: 「{x['title']}」 · {x['artist']} — {ann['leaderWeeks']}주 연속, 기록함")
         lines.append("투고곡 소식: " + ("없음" if not ann["news"] else f"{len(ann['news'])}건 (자동 메일로 알림)"))
         lines += ["- " + n for n in ann["news"]]
     todo = listed(all_rows, new_rows, miles)
@@ -311,6 +334,7 @@ def main(argv=None) -> int:
     if ann:
         write_json(ANNOUNCE, ann)
         write_csv(CHAMPS, sorted(champs, key=lambda c: c["week"]), CHAMP_F)
+        write_csv(LEADERS, sorted(leaders, key=lambda c: c["week"]), LEAD_F)
         write_csv(MILES, miles, MILE_F)
     elif ANNOUNCE.exists():
         ANNOUNCE.unlink()
