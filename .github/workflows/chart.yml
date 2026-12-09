@@ -180,7 +180,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/champions.csv data/milestones.csv site/cards
+          git add data/champions.csv data/all_leaders.csv data/milestones.csv site/cards
           if git diff --cached --quiet; then exit 0; fi
           if [ -f build/announce.json ]; then
             name=$(python3 -c "import json;print(json.load(open('build/announce.json'))['name'])")
