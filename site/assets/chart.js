@@ -1,5 +1,5 @@
 /* 오르골 차트: 차트 화면 (2026-12 API 전환판)
-   순위와 숫자는 scripts/build_charts.py가 매일 오전 10시에 만든 data/chart.json을 그대로 보여 준다.
+   순위와 숫자는 scripts/build_charts.py가 매일 한 번 만든 data/chart.json을 그대로 보여 준다.
    조회수는 YouTube API 서비스로 받은 YouTube의 누적 조회수이고, 순위는 오르골 차트가 정한다. */
 (() => {
 const {esc, okUrl, md, num, disc, setCovers, getJSON} = window.Orgel;
@@ -53,7 +53,7 @@ function renderChart() {
   $("#how").innerHTML = S.view === "new"
     ? `발매 ${weeks}주 안의 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 1곡씩 오릅니다. <a href="/about/">차트 안내</a>`
     : `2026년 6월 23일 이후 나온 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 3곡까지 오릅니다. <a href="/about/">차트 안내</a>`;
-  const notes = ["순위는 매일 오전 10시에 바뀝니다. 매주 월요일 오전 10시 기준 신곡 차트 1위가 그 주의 신곡 1위입니다."];
+  const notes = ["순위는 매일 한 번 바뀝니다. 매주 월요일 갱신 때 신곡 차트 1위가 그 주의 신곡 1위가 됩니다."];
   if (c.pilot) notes.push("2026년 12월까지는 시범 운영 기간입니다.");
   $("#note").innerHTML = notes.join(" ");
 }

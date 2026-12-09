@@ -161,7 +161,7 @@ def compose(group: list[dict], cover: bool = False, badge_attached: bool = False
         subject = f"[오르골 차트] 차트에 진입했습니다: 「{title}」"
         lead = "투고해 주신 곡이 오르골 차트에 진입했습니다. 투고해 주셔서 고맙습니다."
         cheer = " ".join(_also(n, True) for n in rest) + " 축하드립니다!" if rest else ""
-        bullets = ["순위는 매일 오전 10시에 바뀝니다. 처음 누적 차트 10위 안에 진입하거나 누적·신곡 차트 1위에 오르면 이메일로 알려 드리겠습니다."]
+        bullets = ["순위는 매일 한 번 바뀝니다. 처음 누적 차트 10위 안에 진입하거나 누적·신곡 차트 1위에 오르면 이메일로 알려 드리겠습니다."]
         if badge:
             bullets.append(BADGE_ATTACHED if badge_attached else BADGE_BY_REPLY)
         if cover:

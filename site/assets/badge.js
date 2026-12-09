@@ -71,7 +71,7 @@ async function draw(champ) {
   const w = params.get("w") || (champs[0] && champs[0].week);
   const champ = champs.find(x => x.week === w);
   if (!champ) {
-    $("#bl").textContent = champs.length ? "이 주에는 신곡 1위 배지가 없습니다." : "아직 1위 배지가 없습니다. 배지는 2027년 1월 첫째 주 신곡 1위(1월 11일 오전 10시 기준)부터 드립니다.";
+    $("#bl").textContent = champs.length ? "이 주에는 신곡 1위 배지가 없습니다." : "아직 1위 배지가 없습니다. 배지는 2027년 1월 첫째 주 신곡 1위(1월 11일 발표)부터 드립니다.";
     $("#out").innerHTML = others;
     return;
   }

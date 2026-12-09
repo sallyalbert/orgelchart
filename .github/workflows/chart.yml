@@ -1,8 +1,8 @@
 # 오르골 차트 매일 갱신 (2026-12 API 전환)
 #
-# 매일 오전 10시(한국 시간)에 YouTube API로 누적 조회수를 받아 차트를 만들고 네티파이에 올린다.
+# 매일 한 번(오전 10시, 네티파이 예약 함수가 부름) YouTube API로 누적 조회수를 받아 차트를 만들고 네티파이에 올린다.
 # 조회수는 저장소에 커밋하지 않는다(YouTube API 정책: 다른 채널의 통계를 30일 넘게 저장하지 않음).
-# 월요일 오전 10시가 지나면 그 전주의 신곡 1위를 발표한다: 카드와 역대 신곡 1위 기록(숫자 없음)만 커밋한다.
+# 월요일 오전 9시가 지난 갱신에서 그 전주의 신곡 1위를 발표한다: 카드와 역대 신곡 1위 기록(숫자 없음)만 커밋한다.
 #
 # 월요일 발표가 있으면 운영자에게 카드 5장과 캡션·요약을 메일로 보낸다(Resend).
 # 투고곡이 차트에 처음 진입하면 수록 알림을, 월요일 발표에서 순위 소식이 있으면 축하 메일을 투고자에게 보낸다
@@ -17,7 +17,9 @@ name: 오르골 차트 갱신
 
 on:
   schedule:
-    - cron: "41 0 * * *"  # 00:41 UTC = 오전 9시 41분(한국 시간). 정각은 깃허브 예약 실행이 몰려 크게 늦거나 건너뛰어서(12/4 12시간 지연, 12/5 안 돎) 비킴. 화면 문구는 그대로 '오전 10시'
+    # 12/9부터 매일 갱신은 네티파이 예약 함수(netlify/functions/daily-chart.mjs)가 오전 10시에 workflow_dispatch로 부른다.
+    # 깃허브 예약 실행은 몇 시간씩 늦어서(12/4 12시간, 12/7 8시간, 12/8 10시간) 예비로만 둔다: 그날 갱신이 이미 있으면 건너뜀(guard)
+    - cron: "41 5 * * *"  # 05:41 UTC = 오후 2시 41분(한국 시간)
   push:
     branches: [main]       # 곡 목록·사이트·스크립트를 고쳐 main에 합치면 바로 한 번 돈다(정식 배포 15크레딧)
     paths: [".github/workflows/chart.yml", "scripts/**", "data/songs.csv", "data/creators.csv", "data/titles.csv", "data/skip.csv", "site/**", "netlify/**", "netlify.toml"]
@@ -44,7 +46,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 예비 예약(schedule)일 때만: 오늘(한국 시간) 갱신이 이미 orgelchart.com에 있으면 차트를 다시 만들지 않는다(배포 크레딧 아낌)
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      run: ${{ steps.g.outputs.run }}
+    steps:
+      - id: g
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "run=1" >> "$GITHUB_OUTPUT"; exit 0; fi
+          today=$(TZ=Asia/Seoul date +%F)
+          gen=$(curl -fsS -m 20 https://orgelchart.com/data/chart.json | python3 -c "import sys,json; print(json.load(sys.stdin).get('generated','')[:10])" 2>/dev/null || true)
+          if [ "$gen" = "$today" ]; then
+            echo "오늘($today) 갱신이 이미 있어 예비 실행은 건너뜁니다."
+            echo "run=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "오늘($today) 갱신이 아직 없어(마지막 $gen) 예비 실행으로 갱신합니다."
+            echo "run=1" >> "$GITHUB_OUTPUT"
+          fi
+
   chart:
+    needs: guard
+    if: needs.guard.outputs.run == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

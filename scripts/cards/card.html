@@ -107,7 +107,7 @@ if (s === "cover") {
   const rule = "투고한 곡은 <b>조회수와 관계없이</b> 받고, 보내 주신 <b>커버로 소개</b>합니다.";
   html = `<div class="card red sub"><h1 class="d">곡을 투고해 주세요</h1><p class="lead">사람이 쓰고 AI가 부른<br>국내 노래를 보내 주세요.</p><ul class="chk"><li>2026년 6월 23일 이후 처음 공개된 곡</li><li>AI로 만들었다고 밝힌 오리지널 곡</li><li>유료 플랜으로 만든 곡</li><li>곡 하나를 담은 유튜브 영상</li></ul><div class="rule">${rule}</div><div class="url">orgelchart.com/submit</div></div>`;
 } else if (s === "outro") {
-  html = `<div class="card red outro"><h1 class="d">전체 순위와 듣기는</h1><div class="url">orgelchart.com</div><p>순위는 매일 오전 10시에 갱신됩니다</p></div>`;
+  html = `<div class="card red outro"><h1 class="d">전체 순위와 듣기는</h1><div class="url">orgelchart.com</div><p>순위는 매일 한 번 갱신됩니다</p></div>`;
 }
 document.getElementById("root").innerHTML = html;
 await document.fonts.ready;

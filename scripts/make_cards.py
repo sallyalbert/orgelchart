@@ -43,7 +43,7 @@ def caption(c: dict, ann: dict) -> str:
     top = next((r for r in c["all"] if r.get("rank") == 1), None)
     if top:
         lines += ["", f"누적 차트 1위 「{top['title']}」 {top['artist']}"]
-    lines += ["", "순위는 유튜브 누적 조회수 순 · 매일 오전 10시 갱신",
+    lines += ["", "순위는 유튜브 누적 조회수 순 · 매일 한 번 갱신",
               "전체 순위와 듣기 링크: orgelchart.com (프로필 링크)", "곡 투고: orgelchart.com/submit",
               "", "#오르골차트 #AI음악 #AI노래 #수노 #SunoAI #신곡차트"]
     return "\n".join(lines) + "\n"
