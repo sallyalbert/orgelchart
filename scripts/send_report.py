@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """월요일 발표 메일 (오르골 차트)
 
-월요일 오전 10시 실행에서 신곡 1위를 발표하면, 운영자에게 메일 한 통을 보낸다.
+월요일 갱신에서 신곡 1위를 발표하면, 운영자에게 메일 한 통을 보낸다.
   - 인스타그램 카드 5장(PNG)을 첨부
   - 본문: 인스타그램 캡션, 그날 요약(신곡·누적 상위, 투고곡 소식, 빠진 곡)
 요약의 조회수 숫자는 메일에 넣지 않는다(YouTube API 정책: 받은 통계를 30일 넘게 보관하지 않음. 메일함은 오래 남는다).
@@ -56,7 +56,7 @@ def compose(ann: dict, summary: str, caption: str, cards: list[Path]) -> dict:
                      "'직접 보내 주세요'라고 나온 곡만 이메일_안내문 6절로 보내 주세요.")
     parts.append("── 인스타그램 캡션 ──\n" + caption.strip() if caption.strip() else "")
     parts.append("── 오늘 요약 (조회수 숫자는 뺐습니다) ──\n" + strip_views(summary).replace("### ", "").replace("## ", "").strip())
-    parts.append("이 메일은 깃허브 Actions가 월요일 오전 10시 갱신 때 자동으로 보냅니다.")
+    parts.append("이 메일은 깃허브 Actions가 월요일 갱신 때 자동으로 보냅니다.")
     text = "\n\n".join(p for p in parts if p) + "\n"
     atts = [{"filename": f.name, "content": base64.b64encode(f.read_bytes()).decode("ascii")} for f in cards]
     return {"subject": subject, "text": text, "attachments": atts}

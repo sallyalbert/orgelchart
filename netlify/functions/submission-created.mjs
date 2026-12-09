@@ -83,7 +83,7 @@ export function compose(data) {
     "",
     `「${title}」${artist ? ` (${artist})` : ""} 투고가 접수되었습니다. 보내 주셔서 고맙습니다.`,
     "",
-    "운영자가 확인 후 결과를 이메일로 알려 드리겠습니다. 수록 확정 다음 날 오전 10시에 차트에 진입합니다.",
+    "운영자가 확인 후 결과를 이메일로 알려 드리겠습니다. 수록이 정해지면 다음 갱신부터 차트에 진입합니다.",
     "",
     "접수 내용",
     ...rows.map(([k, v]) => `- ${k}: ${v}`),
@@ -103,7 +103,7 @@ export function compose(data) {
   const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.7;color:#222;max-width:560px">
 ${p("안녕하세요, 오르골 차트입니다.")}
 ${p(`「${esc(title)}」${artist ? ` (${esc(artist)})` : ""} 투고가 접수되었습니다. 보내 주셔서 고맙습니다.`)}
-${p("운영자가 확인 후 결과를 이메일로 알려 드리겠습니다. 수록 확정 다음 날 오전 10시에 차트에 진입합니다.")}
+${p("운영자가 확인 후 결과를 이메일로 알려 드리겠습니다. 수록이 정해지면 다음 갱신부터 차트에 진입합니다.")}
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;width:100%;margin:0 0 16px;background:#f5f4f0;border:1px solid #dcdad3;border-radius:8px">
 <tr><td style="padding:14px 18px">
 <div style="margin:0 0 6px;font-size:13px;font-weight:bold;color:#444">접수 내용</div>
