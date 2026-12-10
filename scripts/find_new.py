@@ -14,7 +14,9 @@
   - 2026-06-23 이후 공개, 기존 창작자 곡은 최근 8주 안에 공개된 것만
   - 이미 곡목록(data/songs.csv)에 있거나 data/skip.csv에 있는 영상·채널은 뺌
   - 제목으로 보아 커버·모음·메들리·반복재생·노래방·티저·쇼츠는 뺌. 1분 이하·12분 넘는 영상도 뺌
-  - 한국어 곡만 (제목·설명에 한글이 있거나 영상 언어가 한국어). 창작자 국적은 따지지 않는다(12/5 결정)
+  - 한국어 곡만 (제목에 한글이 있거나 영상 언어가 한국어이거나, 영상 언어가 없고 설명란에 한글이 20자 이상).
+    창작자 국적은 따지지 않는다(12/5 결정). 제목·설명이 영어라도 제목·태그에 K-pop 표시가 있으면
+    '한국어로 불렀는지 확인'을 붙여 후보에 올린다(12/10, RAVEC처럼 가사는 한국어인데 소개가 영어인 곡)
   - 노래만: 유튜브 음악 카테고리(10)이거나 제목에 MV·OST·가사 같은 표시. 뉴스·드라마 회차·예고편·브리핑은 뺌
   - 기업 홍보곡(corp=y) 채널은 새 업로드를 보지 않음(삼성증권처럼 노래가 아닌 영상이 대부분)
   - 기존 창작자는 최근 4주 안에 올린 곡만(곡 고르는 기준 '최근 4주 신곡 1곡')
@@ -87,6 +89,7 @@ KANA = re.compile(r"[\u3040-\u30ff]")
 AI_TEXT = re.compile(r"(?<![a-z])ai(?![a-z])|에이아이|인공지능|suno|수노|udio|유디오|생성형|ai로 제작|ai노래|ai음악|ai 음악",
                      re.I)
 HANGUL = re.compile(r"[가-힣]")
+KPOP = re.compile(r"k-?pop", re.I)
 # 설명란은 'AI' 한 낱말만으로는 약함(번역·편집 도구 언급 등). 음악을 AI로 만들었다는 표현만 센다
 AI_DESC = re.compile(r"suno|수노|udio|유디오|ai\s*로\s*제작|ai\s*(음악|노래|가수|창작|생성|작곡|보컬|아이돌|mv|뮤직|music|song|vocal|idol|generated)|"
                      r"(made|created|generated|produced)\s+(with|by|using)\s+ai|인공지능|생성형", re.I)
@@ -188,6 +191,22 @@ def load_skip(path: Path = SKIP) -> dict[str, set]:
             if k in sk and v:
                 sk[k].add(v.lower() if k == "name" else v)
     return sk
+
+
+def korean_kind(sn: dict, title: str, known: bool = False) -> str:
+    """'ko' 한국어 곡 / 'check' 한국어로 불렀는지 확인할 곡 / '' 한국어 곡이 아님.
+    'check'는 제목에 한글이 없고 영상 언어도 한국어가 아니지만(없음·영어) 제목·태그에 K-pop 표시가 있는 곡(12/10)."""
+    if KANA.search(title) and not HANGUL.search(title):
+        return ""
+    lang = (sn.get("defaultAudioLanguage") or sn.get("defaultLanguage") or "").lower()
+    if lang.startswith("ko") or HANGUL.search(title):
+        return "ko"
+    if not lang and (known or len(HANGUL.findall(sn.get("description", ""))) >= 20):
+        return "ko"
+    if lang in ("", "en") or lang.startswith("en-"):
+        if KPOP.search(title) or any(KPOP.search(t) for t in sn.get("tags", []) or []):
+            return "check"
+    return ""
 
 
 def ai_signs(v: dict, ch: dict | None) -> list[str]:
@@ -337,19 +356,22 @@ def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
         # 기존 창작자는 채널을 믿고, 검색으로 찾은 영상은 음악 카테고리이거나 MV·OST 같은 강한 표시가 있어야 함
         musical = known or strong or sn.get("categoryId") == "10"
         # 기존 창작자라도 제목에 한글이 없고 영상 언어가 한국어 아닌 다른 말로 적혀 있으면 뺌(인도네시아어 곡 등, 12/5)
-        korean = lang.startswith("ko") or bool(HANGUL.search(title)) or (known and not KANA.search(title) and not lang)
+        # 제목·설명이 영어인데 K-pop 표시가 있으면 '한국어로 불렀는지 확인'을 붙여 올림(12/10)
+        kind = korean_kind(sn, title, known)
+        korean = bool(kind)
         if (known or cid in skip["channel"] or cid in corp_ch or cname.lower() in skip["name"] or not d or d < FIRST_DAY
                 or (known and d < since_new)
                 or DROP_TITLE.search(title) or not 61 <= sec <= 720
                 or sn.get("categoryId") == "25" or NOT_MUSIC.search(title) or (MAYBE_DRAMA.search(title) and not strong)
                 or not musical
-                or not korean or (KANA.search(title) and not HANGUL.search(title))
+                or not korean
                 or sn.get("liveBroadcastContent", "none") != "none"):
             dropped["규칙"] += 1
             continue
         row = {"id": vid, "title": sn.get("title", "").strip(), "channel": cname, "channelId": cid, "day": d.isoformat(),
                "views": views, "ai": ai_signs(v, ch), "how": sorted(pool[vid]), "already": ch_count.get(cid, 0),
-               "known": known, "other_ch": other_ch, "chlink": channel_link(ch, cid), "more": 0}
+               "known": known, "other_ch": other_ch, "chlink": channel_link(ch, cid), "more": 0,
+               "lang_check": kind == "check"}
         if views < MIN_VIEWS:
             if known:
                 out["watch"].append(row)
@@ -404,6 +426,8 @@ def line(r: dict, show_count: bool = True) -> str:
             bits.append(f"이미 차트에 {r['already']}곡" if r["known"] else "차트에 없는 채널")
     if not r["known"]:
         bits.append("AI 표시: " + (", ".join(r["ai"]) if r["ai"] else "못 찾음"))
+    if r.get("lang_check"):
+        bits.append("제목·설명이 영어(K-pop 표시) → 한국어로 불렀는지 확인")
     if r.get("more"):
         bits.append(f"이 채널 후보 {r['more']}곡 더")
     text = "- " + " · ".join(bits) + f"\n  https://www.youtube.com/watch?v={r['id']}" + (
@@ -534,8 +558,11 @@ def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
             why.append("음악 카테고리가 아니고 제목에 MV·OST·Lyric 같은 표시도 없음")
         if not 61 <= sec <= 720:
             why.append("길이가 1분 이하이거나 12분 넘음")
-        if not (lang.startswith("ko") or HANGUL.search(title) or (known and not KANA.search(title))):
-            why.append("한국어 곡으로 보이지 않음(제목에 한글 없음, 영상 언어 표시 없음)")
+        kind = korean_kind(sn, title, known)
+        if not kind:
+            why.append("한국어 곡으로 보이지 않음(제목에 한글 없음, 영상 언어가 한국어 아님, 설명란 한글 20자 미만, K-pop 표시 없음)")
+        elif kind == "check":
+            why.append("제목·설명이 영어지만 K-pop 표시가 있어 '한국어로 불렀는지 확인'을 붙여 후보에 올림")
         if views < MIN_VIEWS:
             why.append("조회수 5천 회 미만" + (" → '지켜볼 곡'" if known else ""))
         if sn.get("categoryId") == "25":

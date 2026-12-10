@@ -26,3 +26,9 @@ AI 걸그룹
 AI 보이그룹
 버추얼 아이돌 MV
 AI 아티스트 데뷔
+# 영어 제목 AI K-pop (12/10: RAVEC 「FACE TO FACE」처럼 제목·설명이 영어인 곡을 놓쳐서)
+AI K-pop
+AI kpop MV
+AI idol MV
+AI girl group MV
+AI boy group MV
