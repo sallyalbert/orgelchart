@@ -7,7 +7,8 @@
   - 2026-06-23 이후 공개(한국 시간)
   - 길이 1분 30초~12분 (하이라이트·쇼츠·상황극·연주 모음을 거름)
   - 제목으로 보아 커버·모음·티저·라이브·리믹스·쇼츠·예고·강좌가 아님 (find_new.py와 같은 규칙)
-  - 한국어 곡: 제목에 한글이 있거나, 영상 언어가 한국어이거나, 영어 제목이면 설명란이 한국어(다른 언어 버전을 거름)
+  - 한국어 곡: 제목에 한글이 있거나, 영상 언어가 한국어이거나, 영어 제목이면 설명란이 한국어(다른 언어 버전을 거름).
+    가사는 한국어인데 제목·설명란이 영어인 창작자는 creators.csv의 ko=y로 한국어 곡으로 본다(12/10 RAVEC)
   - 한 채널에 아티스트가 여럿이면 creators.csv의 match 낱말이 제목(없으면 설명란)에 있어야 하고,
     exclude 낱말이 제목에 있으면 뺌
   - 같은 창작자의 같은 곡이 다시 올라오면(MV 재공개 등) 먼저 공개된 영상만
@@ -66,7 +67,8 @@ def load_creators(path: Path = CREATORS) -> list[dict]:
         out.append({"channel": r["channel"], "creator": r["creator"],
                     "match": [w for w in r.get("match", "").split("|") if w.strip()],
                     "exclude": [w for w in r.get("exclude", "").split("|") if w.strip()],
-                    "on": S.yes(r.get("status"))})
+                    "on": S.yes(r.get("status")),
+                    "ko": S.yes(r.get("ko"))})
     return out
 
 
@@ -189,6 +191,15 @@ def korean_song(sn: dict, t: str) -> bool:
     return len(F.HANGUL.findall(sn.get("description", ""))) >= 20
 
 
+def ko_creator(cands: list[dict], t: str, desc: str) -> bool:
+    """creators.csv에서 ko=y인 창작자의 곡이면 제목·설명란이 영어여도 한국어 곡으로 본다.
+    가사는 한국어인데 소개를 영어로 쓰는 채널(12/10 RAVEC). 가나만 있는 제목(일본어판)은 그래도 뺀다."""
+    if F.KANA.search(t) and not F.HANGUL.search(t):
+        return False
+    c = assign(cands, t, desc)
+    return bool(c and c.get("ko"))
+
+
 def assign(cands: list[dict], title: str, desc: str) -> dict | None:
     """한 채널의 승인 행 가운데 이 영상의 창작자를 고른다."""
     if len(cands) == 1 and not cands[0]["match"]:
@@ -259,7 +270,7 @@ def collect(key: str, today: dt.date) -> dict:
                 why = "길이(1분 30초 미만·12분 넘음)"
             elif F.DROP_TITLE.search(t) or F.NOT_MUSIC.search(t) or NOT_SONG.search(t):
                 why = "제목(커버·모음·티저·라이브·강좌 등)"
-            elif not korean_song(sn, t):
+            elif not korean_song(sn, t) and not ko_creator(by_ch[cid], t, sn.get("description", "")):
                 why = "한국어 곡이 아님(다른 언어 버전 등)"
             if why:
                 dropped[why] = dropped.get(why, 0) + 1
@@ -373,7 +384,8 @@ def top_songs(key: str) -> dict:
             t = unicodedata.normalize("NFKC", raw)
             sec = F.seconds(cd.get("duration", ""))
             if (not MIN_SEC <= sec <= MAX_SEC or F.DROP_TITLE.search(t) or F.NOT_MUSIC.search(t) or NOT_SONG.search(t)
-                    or not korean_song(sn, t) or sn.get("liveBroadcastContent", "none") != "none"
+                    or (not korean_song(sn, t) and not ko_creator(rows, t, sn.get("description", "")))
+                    or sn.get("liveBroadcastContent", "none") != "none"
                     or (F.MAYBE_DRAMA.search(t) and not F.MUSIC_STRONG.search(t))):
                 continue
             c = assign(rows, t, sn.get("description", ""))
