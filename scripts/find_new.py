@@ -425,7 +425,7 @@ def line(r: dict, show_count: bool = True) -> str:
         else:
             bits.append(f"이미 차트에 {r['already']}곡" if r["known"] else "차트에 없는 채널")
     if not r["known"]:
-        bits.append("AI 표시: " + (", ".join(r["ai"]) if r["ai"] else "못 찾음"))
+        bits.append("AI 표기: " + (", ".join(r["ai"]) if r["ai"] else "제목·설명·태그에서 못 찾음(ⓘ AI는 영상에서 확인)"))
     if r.get("lang_check"):
         bits.append("제목·설명이 영어(K-pop 표시) → 한국어로 불렀는지 확인")
     if r.get("more"):
@@ -470,7 +470,9 @@ def compose(res: dict) -> dict:
     secs = [
         ("새 창작자 후보 (AI 표시 있음)", "창작자 목록에 없는 채널입니다. 같은 채널의 다른 곡도 조회수순으로 2곡까지 붙였습니다. "
          "승인하면 이 채널의 곡이 기준에 따라 저절로 들어갑니다.\n", res["new"]),
-        ("AI 표시를 찾지 못한 새 채널 (직접 확인)", "", res["unsure"]),
+        ("AI 표시를 찾지 못한 새 채널 (직접 확인)",
+         "제목·설명·태그·채널 소개에 AI·수노 표기가 없는 곡입니다. 영상을 열어 제목 아래 'ⓘ AI'(유튜브 AI 표시)가 있는지 보세요. "
+         "이 표시는 남의 영상에서는 API로 읽히지 않아 메일이 대신 보지 못합니다.\n", res["unsure"]),
     ]
     for title, lead, rows in secs:
         if rows:
