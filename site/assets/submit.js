@@ -85,7 +85,7 @@ form.addEventListener("submit", async e => {
   if (v("#f-music") && !/^https:\/\/\S+$/i.test(v("#f-music"))) errs.push([$("#f-music"), "음원 주소는 https:// 로 시작해야 합니다."]);
   if (!v("#f-mail")) errs.push([$("#f-mail"), "연락받을 이메일을 적어 주세요."]);
   else if (!MAIL.test(v("#f-mail"))) errs.push([$("#f-mail"), "이메일 주소 형식을 확인해 주세요."]);
-  for (const [id, m] of [["#c-ai", "AI로 직접 만든 곡인지 확인해 주세요."], ["#c-paid", "유료 플랜에서 만든 곡인지 확인해 주세요."], ["#c-list", "차트 게재에 동의해 주세요."]])
+  for (const [id, m] of [["#c-ai", "AI로 직접 만든 곡인지 확인해 주세요."], ["#c-paid", "유료 플랜에서 만든 곡인지 확인해 주세요."], ["#c-ko", "한국어로 부른 곡인지 확인해 주세요."], ["#c-list", "차트 게재에 동의해 주세요."]])
     if (!$(id).checked) errs.push([$(id), m]);
   if (consent.checked && cover.files && cover.files[0]) {
     const ce = await coverCheck;

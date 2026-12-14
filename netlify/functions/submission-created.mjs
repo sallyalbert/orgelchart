@@ -2,12 +2,15 @@
 //
 // 네티파이가 투고 양식(song-submission)에서 스팸 검사를 통과한 제출을 받을 때마다 이 함수를 부른다.
 // 파일 이름 submission-created가 곧 "양식 제출" 이벤트 이름이다(네티파이의 이벤트 함수 규칙).
-// 하는 일: 투고자에게 "투고가 접수되었습니다" 메일 한 통을 Resend로 보낸다. 수록·확인·거절 메일은 운영자가 직접 보낸다.
+// 하는 일: 투고자에게 "투고가 접수되었습니다" 메일 한 통을 Resend로 보낸다.
+// 2026-12-14부터 수록 여부는 깃허브 Actions(scripts/submissions.py)가 매일 갱신 때 자동으로 확인하고, 결과 메일도 거기서 보낸다.
+// 빼 달라는 요청·신고 양식(report)이 들어오면 운영자에게 바로 알림 메일을 보낸다(경보, 2026-12-14).
 //
 // 필요한 환경 변수(네티파이 Project configuration → Environment variables): RESEND_API_KEY (보내기 전용 키)
 // 키가 없거나 보내기에 실패해도 투고 접수 자체에는 영향이 없다(투고는 이미 네티파이에 저장된 뒤다).
 
 const FORM = "song-submission";
+const REPORT_FORM = "report";
 const FROM = "오르골 차트 <hello@orgelchart.com>";
 const REPLY_TO = "hello@orgelchart.com";
 const SITE = "https://orgelchart.com";
@@ -83,7 +86,7 @@ export function compose(data) {
     "",
     `「${title}」${artist ? ` (${artist})` : ""} 투고가 접수되었습니다. 보내 주셔서 고맙습니다.`,
     "",
-    "운영자가 확인 후 결과를 이메일로 알려 드리겠습니다. 수록이 정해지면 다음 갱신부터 차트에 진입합니다.",
+    "수록 기준을 자동으로 확인해, 통과하면 다음 갱신(매일 한 번) 때 차트에 진입합니다. 진입하면 알려 드리고, 받지 못하면 그 이유를 알려 드리겠습니다.",
     "",
     "접수 내용",
     ...rows.map(([k, v]) => `- ${k}: ${v}`),
@@ -103,7 +106,7 @@ export function compose(data) {
   const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.7;color:#222;max-width:560px">
 ${p("안녕하세요, 오르골 차트입니다.")}
 ${p(`「${esc(title)}」${artist ? ` (${esc(artist)})` : ""} 투고가 접수되었습니다. 보내 주셔서 고맙습니다.`)}
-${p("운영자가 확인 후 결과를 이메일로 알려 드리겠습니다. 수록이 정해지면 다음 갱신부터 차트에 진입합니다.")}
+${p("수록 기준을 자동으로 확인해, 통과하면 다음 갱신(매일 한 번) 때 차트에 진입합니다. 진입하면 알려 드리고, 받지 못하면 그 이유를 알려 드리겠습니다.")}
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;width:100%;margin:0 0 16px;background:#f5f4f0;border:1px solid #dcdad3;border-radius:8px">
 <tr><td style="padding:14px 18px">
 <div style="margin:0 0 6px;font-size:13px;font-weight:bold;color:#444">접수 내용</div>
@@ -128,6 +131,54 @@ ${p("감사합니다.")}
   return { subject, text, html };
 }
 
+// 신고·빼 달라는 요청을 운영자에게 전달하는 메일 (받는 사람은 운영자 한 명)
+export function composeReport(data) {
+  const reason = clean(data.reason, 60) || "(이유 없음)";
+  const link = youtube(data.video_url) || clean(data.video_url, 300);
+  const detail = clean(data.detail, 1000);
+  const mail = clean(data.email, 120);
+  const subject = `[오르골 차트 신고] ${reason}`;
+  const text = [
+    "빼 달라는 요청·신고 양식으로 들어온 내용입니다.",
+    "",
+    `이유: ${reason}`,
+    `곡 링크: ${link || "(없음)"}`,
+    `자세한 내용: ${detail || "(없음)"}`,
+    `답을 받을 이메일: ${validEmail(mail) ? mail + " (이 메일에 답장하면 그 주소로 갑니다)" : "(없음)"}`,
+    "",
+    "창작자 본인의 요청이면 차트에서 내리고, 기준에 맞지 않는 곡이라면 Claude에게 '이 곡 빼 줘'라고 하시면 됩니다.",
+    "이 메일은 신고가 들어오면 네티파이 함수(submission-created)가 자동으로 보냅니다.",
+  ].join("\n");
+  return { subject, text, replyTo: validEmail(mail) ? mail : "" };
+}
+
+async function sendReport(payload) {
+  const data = payload.data || {};
+  if (clean(data["bot-field"])) return new Response("skip");
+  const key = (globalThis.Netlify?.env?.get("RESEND_API_KEY")) || process.env.RESEND_API_KEY;
+  if (!key) {
+    console.log("신고 알림 건너뜀: RESEND_API_KEY가 없음");
+    return new Response("no key");
+  }
+  const to = (globalThis.Netlify?.env?.get("REPORT_TO")) || process.env.REPORT_TO || REPLY_TO;
+  const { subject, text, replyTo } = composeReport(data);
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      ...(payload.id ? { "Idempotency-Key": `report-${payload.id}` } : {}),
+    },
+    body: JSON.stringify({ from: FROM, to: [to], ...(replyTo ? { reply_to: replyTo } : {}), subject, text }),
+  });
+  if (!res.ok) {
+    console.log(`신고 알림 실패: ${res.status} ${(await res.text()).slice(0, 300)}`);
+    return new Response("send failed", { status: 502 });
+  }
+  console.log(`신고 알림 보냄: ${payload.id || ""}`);
+  return new Response("ok");
+}
+
 export default async (req) => {
   let payload;
   try {
@@ -135,6 +186,7 @@ export default async (req) => {
   } catch {
     return new Response("bad request", { status: 400 });
   }
+  if (payload && payload.form_name === REPORT_FORM) return sendReport(payload);
   if (!payload || (payload.form_name && payload.form_name !== FORM)) return new Response("skip");
 
   const data = payload.data || {};

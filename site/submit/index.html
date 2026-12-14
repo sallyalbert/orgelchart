@@ -31,7 +31,7 @@
 <section class="band"><div class="wrap formwrap">
 <div>
 <h2>곡 투고하기</h2>
-<p class="lead" style="margin-bottom:20px">투고한 곡은 조회수와 관계없이 받습니다. 운영자가 수록 기준을 확인한 뒤 결과를 이메일로 알려 드립니다. 투고는 이 양식으로만 받고, 이메일로는 받지 않습니다.</p>
+<p class="lead" style="margin-bottom:20px">투고한 곡은 조회수와 관계없이 받습니다. 수록 기준을 자동으로 확인해, 통과하면 다음 갱신(매일 한 번) 때 차트에 진입합니다. 결과는 이메일로 알려 드립니다. 투고는 이 양식으로만 받고, 이메일로는 받지 않습니다.</p>
 <p class="hint" style="margin:-8px 0 16px"><span class="req" aria-hidden="true">*</span> 표시는 꼭 적어야 하는 칸입니다.</p>
 
 <div class="err" id="errbox" role="alert" tabindex="-1" hidden></div>
@@ -60,8 +60,9 @@
 <legend>확인해 주세요</legend>
 <label class="ck" for="c-ai"><input type="checkbox" id="c-ai" name="confirm_ai_made" value="예" required>AI(수노 등)로 직접 만든 곡입니다. <span class="req" aria-hidden="true">*</span></label>
 <label class="ck" for="c-paid"><input type="checkbox" id="c-paid" name="confirm_paid_plan" value="예" required>유료 플랜에서 만들어 상업적으로 쓸 수 있는 곡입니다. <span class="req" aria-hidden="true">*</span></label>
+<label class="ck" for="c-ko"><input type="checkbox" id="c-ko" name="confirm_korean" value="예" required>한국어로 부른 곡입니다. <span class="req" aria-hidden="true">*</span></label>
 <label class="ck" for="c-list"><input type="checkbox" id="c-list" name="confirm_listing" value="예" required>오르골 차트에 곡 정보와 유튜브 링크를 올리는 데 동의합니다. <span class="req" aria-hidden="true">*</span></label>
-<p class="hint">투고한 곡도 조회수 말고 다른 <a href="/about/#g-rule">수록 기준</a>은 똑같이 봅니다. 영상 설명이나 채널 소개 등에 AI로 만들었다고 밝힌 오리지널 곡이어야 합니다.</p>
+<p class="hint">투고한 곡도 조회수 말고 다른 <a href="/about/#g-rule">수록 기준</a>은 똑같이 봅니다. 영상 제목·설명·태그나 채널 소개 가운데 한 곳에 AI로 만들었다고 밝힌 오리지널 곡이어야 하며, 표기가 없으면 자동 확인에서 받지 못합니다.</p>
 </fieldset>
 
 <fieldset class="box">
@@ -83,13 +84,14 @@
 <li>영상 설명이나 채널 소개 등에 AI로 만들었다고 밝힌 곡</li>
 <li>직접 만든 오리지널 곡(커버, 원곡 개사, 실존 인물 목소리 흉내는 받지 않음)</li>
 <li>곡 하나를 담은 영상(메들리·모음·반복재생 제외)</li>
+<li>한국어로 부른 곡</li>
 <li>유료 플랜에서 만든 곡(수노 무료 플랜과 v6-mini 곡은 받지 않음)</li>
 <li>조회수는 상관없습니다. 갓 나온 신곡도 됩니다</li>
 </ul>
 </div>
 <h3 style="margin-top:28px">투고하면 달라지는 것</h3>
 <ul>
-<li>조회수와 관계없이 받습니다. 운영자가 찾아 올리는 곡은 유튜브 조회수 5,000회 이상이어야 합니다.</li>
+<li>조회수와 관계없이 받습니다. 창작자 명단에 있는 팀의 곡도 유튜브 조회수 5,000회를 넘어야 저절로 오르는데, 투고한 곡은 그 제한이 없습니다.</li>
 <li>커버를 함께 보내 주시면 차트와 인스타그램 카드에서 오르골 그림 대신 커버로 보여 드립니다.</li>
 <li>음원 주소를 함께 보내 주시면 차트에 '음원 듣기' 버튼을 붙여 드립니다. 이 버튼은 투고한 곡에만 있습니다.</li>
 <li>차트에 진입했는지, 그리고 처음 누적 차트 10위 안에 진입하거나 누적·신곡 차트 1위에 올랐을 때 이메일로 알려 드립니다. 신곡 1위면 1위 배지 이미지도 함께 보내 드립니다.</li>
@@ -97,9 +99,10 @@
 <p>투고 여부는 순위에 영향을 주지 않습니다. <a href="/about/#g-sub">자세히 보기</a></p>
 <h3 style="margin-top:28px">보낸 뒤에는</h3>
 <ul>
-<li>운영자가 수록 기준을 확인하고 결과를 이메일로 알려 드립니다.</li>
-<li>수록이 정해지면 다음 갱신부터 차트에 진입합니다.</li>
-<li>곡이 여러 곡이면 이 양식으로 한 곡씩 따로 보내 주세요. 이메일로 보내신 곡은 받지 않습니다.</li>
+<li>수록 기준을 자동으로 확인합니다. 통과하면 다음 갱신 때 차트에 진입하고, 진입했다는 메일을 보내 드립니다.</li>
+<li>받지 못하면 그 이유를 메일로 알려 드립니다. 고쳐서 다시 투고하시면 새로 확인합니다.</li>
+<li>같은 채널의 투고는 7일에 3곡까지 받습니다. 곡이 여러 곡이면 이 양식으로 한 곡씩 따로 보내 주세요. 이메일로 보내신 곡은 받지 않습니다.</li>
+<li>잘못 판단한 것 같으면 결과 메일에 답장해 주세요. 운영자가 직접 확인합니다.</li>
 </ul>
 </aside>
 </div></section>
