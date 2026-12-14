@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>투고 확인 — 오르골 차트</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top band"><div class="wrap">
+<div class="mast">
+<a class="logo" href="/"><h1>오르골 차트</h1><p class="sub">AI Music Chart · AI 음악 차트</p></a>
+<nav aria-label="사이트 메뉴"><ul class="nav"><li><a href="/">차트</a></li><li><a href="/about/">차트 안내</a></li><li><a href="/submit/">곡 투고</a></li></ul></nav>
+</div>
+</div></header>
+<main id="main">
+<section class="band"><div class="wrap guide">
+<h2 id="rv-head">투고 확인</h2>
+<p class="lead" id="rv-lead">운영자용 페이지입니다. 승인 요청 메일의 ‘승인’·‘거절’ 버튼으로 열어 주세요.</p>
+<div class="box" id="rv-song" style="max-width:68ch;margin:0 0 20px" hidden>
+<p style="margin:0"><b id="rv-title"></b> <span id="rv-artist"></span></p>
+<p style="margin:6px 0 0"><a id="rv-video" href="#" target="_blank" rel="noopener">유튜브에서 영상 보기</a></p>
+</div>
+<!-- 운영자의 승인·거절은 네티파이 양식 review로 남는다. 메일의 링크를 열기만 해서는 정해지지 않고, 여기서 한 번 더 눌러야 한다(2026-12-14) -->
+<form name="review" id="rv-form" method="POST" action="/review/thanks/" data-netlify="true" netlify-honeypot="bot-field" style="max-width:68ch" hidden>
+<input type="hidden" name="form-name" value="review">
+<p class="hp" aria-hidden="true"><label>이 칸은 비워 두세요 <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+<input type="hidden" name="sub" id="rv-sub">
+<input type="hidden" name="decision" id="rv-dec">
+<input type="hidden" name="sig" id="rv-sig">
+<div class="fld" id="rv-why" hidden><label for="rv-reason">거절 이유 <span class="opt">(투고자에게 보내는 메일에 들어갑니다)</span></label>
+<select id="rv-reason" name="reason">
+<option value="rule">수록 기준에 맞지 않음</option>
+<option value="human">사람이 부른 곡</option>
+<option value="cover">커버·다른 사람의 곡</option>
+<option value="person">실존 인물을 내건 곡</option>
+<option value="notsong">노래 영상이 아님</option>
+<option value="content">차트에 싣기 어려운 내용</option>
+</select></div>
+<p style="margin-top:20px"><button class="btn solid" type="submit" id="rv-go">승인하기</button></p>
+</form>
+</div></section>
+</main>
+<footer class="foot band"><div class="wrap">
+<p>오르골 차트 · AI Music Chart · AI 음악 차트</p>
+<p><span data-contact="문의 "></span> <span data-instagram=" · "></span></p>
+<p class="legal">조회수 출처: YouTube · 순위는 오르골 차트가 정합니다 · 이 사이트를 이용하면 <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">YouTube 서비스 약관</a>에 동의하는 것으로 봅니다 · <a href="/privacy/">개인정보처리방침</a></p>
+</div></footer>
+<script src="/assets/orgel.js"></script>
+<script src="/assets/review.js"></script>
+</body>
+</html>

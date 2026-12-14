@@ -1,0 +1,50 @@
+# 투고 확인 (2026-12-14)
+#
+# 투고(네티파이 song-submission)나 운영자의 승인·거절(네티파이 review, orgelchart.com/review/)이 들어오면
+# 네티파이 함수 submission-created가 이 워크플로를 바로 부른다(GH_DISPATCH_TOKEN). 1~2분 안에 scripts/submissions.py --check가 돈다.
+#   - 기계 기준을 통과하지 못한 투고: 투고자에게 이유 메일
+#   - 통과한 투고 가운데 창작자 명단(creators.csv status=y)의 곡: 진입(다음 차트 갱신 때 보임)
+#   - 통과한 투고 가운데 명단 밖 창작자의 곡: 운영자에게 승인·거절 버튼이 달린 메일, 결정을 기다림
+#   - 운영자가 승인하면 진입, 거절하면 고른 이유로 투고자에게 메일
+# 기록(data/submissions.csv)만 커밋하고 배포하지 않는다(네티파이 크레딧 없음). 차트에는 다음 매일 갱신 때 보인다.
+# 매일 갱신(chart.yml)도 같은 확인을 한 번 더 한다(이 워크플로를 못 부른 경우 대비).
+#
+# 필요한 깃허브 Secrets: YOUTUBE_API_KEY, NETLIFY_AUTH_TOKEN, NETLIFY_SITE_ID, RESEND_API_KEY,
+#   REVIEW_SECRET(승인·거절 버튼 서명용. 아무도 모르는 긴 글자, 저장소에 쓰지 않음)
+# 승인 요청 메일 받는 주소를 바꾸려면 저장소 Variables에 REPORT_TO
+
+name: 투고 확인
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# 한 번에 하나만. 기다리는 실행이 새 실행으로 바뀌어도 괜찮다(매번 밀린 투고·결정을 모두 본다)
+concurrency:
+  group: orgelchart-submissions
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 투고·결정 확인, 메일, 기록
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REVIEW_SECRET: ${{ secrets.REVIEW_SECRET }}
+          REPORT_TO: ${{ vars.REPORT_TO }}
+        run: bash scripts/submissions_commit.sh main
