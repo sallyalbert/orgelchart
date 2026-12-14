@@ -77,6 +77,8 @@ export function compose(data) {
     ["음원 주소", musicName(data.music_url)],
     ["발매일", date],
     ["커버", cover],
+    // 운영자용 표시(?admin으로 연 양식에만 보임). 실제로 따르는지는 깃허브 쪽 자동 확인이 정한다
+    ["운영자용 표시", data.kind_op === "예" ? "운영자 참여곡" : data.kind_corp === "예" ? "기업 홍보곡" : ""],
   ].filter(([, v]) => v);
 
   const subject = `[오르골 차트] 투고가 접수되었습니다: 「${title}」`;

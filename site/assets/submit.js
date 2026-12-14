@@ -17,6 +17,12 @@ const MAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/;
 const date = $("#f-date");
 date.max = today();
 
+/* 운영자용 표시 칸(운영자 참여곡·기업 홍보곡): 주소에 ?admin이 있을 때만 보인다(2026-12-14).
+   예전 차트 페이지의 '관리자에게만 보임' 칸과 같은 자리. 판정 쪽(scripts/submissions.py)은 운영 주소로 보낸 투고만 따른다 */
+const OP_DOMAIN = "@orgelchart.com";
+const adminBox = $("#admin-kind"), opBox = $("#c-op"), corpBox = $("#c-corp");
+if (adminBox && new URLSearchParams(location.search).has("admin")) adminBox.hidden = false;
+
 const cover = $("#f-cover"), consent = $("#c-cover"), coverOk = $("#cover-ok");
 let coverCheck = Promise.resolve(null);   /* null이면 문제없음, 문자열이면 오류 문구 */
 
@@ -87,6 +93,9 @@ form.addEventListener("submit", async e => {
   else if (!MAIL.test(v("#f-mail"))) errs.push([$("#f-mail"), "이메일 주소 형식을 확인해 주세요."]);
   for (const [id, m] of [["#c-ai", "AI로 직접 만든 곡인지 확인해 주세요."], ["#c-paid", "유료 플랜에서 만든 곡인지 확인해 주세요."], ["#c-ko", "한국어로 부른 곡인지 확인해 주세요."], ["#c-list", "차트 게재에 동의해 주세요."]])
     if (!$(id).checked) errs.push([$(id), m]);
+  if (opBox && corpBox && opBox.checked && corpBox.checked) errs.push([opBox, "운영자 참여곡과 기업 홍보곡은 함께 고를 수 없습니다."]);
+  if (((opBox && opBox.checked) || (corpBox && corpBox.checked)) && !v("#f-mail").toLowerCase().endsWith(OP_DOMAIN))
+    errs.push([$("#f-mail"), "운영자용 표시는 연락받을 이메일이 운영 주소(@orgelchart.com)일 때만 쓸 수 있습니다."]);
   if (consent.checked && cover.files && cover.files[0]) {
     const ce = await coverCheck;
     if (ce) errs.push([cover, ce]);
