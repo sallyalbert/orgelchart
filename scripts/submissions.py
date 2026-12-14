@@ -19,6 +19,10 @@
   - 같은 채널의 투고는 7일에 3곡까지
   - 승인한 창작자의 exclude 낱말(실존 인물 등)이 제목에 없음
 
+운영자용 표시 (2026-12-14): 투고 양식을 /submit/?admin으로 열면 '운영자 참여곡'·'기업 홍보곡' 체크칸이 보인다.
+  진입한 곡에 체크가 하나만 있고 연락받을 이메일이 운영 주소(@orgelchart.com)이면, 그 곡을 순위 없이
+  '운영자 참여'(op=y) 또는 '기업 홍보곡'(corp=y)으로 싣는다. 다른 주소로 체크했거나 둘 다 체크했으면 따르지 않고 보통 곡으로 싣는다
+
 기록: data/submissions.csv (투고 하나에 한 줄. 이메일 주소는 남기지 않는다)
   sub       네티파이 투고 id
   day       투고한 날(한국 시간). 차트의 NEW 표시와 '올린 날'로 쓴다
@@ -28,6 +32,7 @@
   reason    받지 못한 이유 (out일 때)
   title, artist, creator, released, music   진입한 곡을 차트에 보여 줄 값 (in일 때만, 화면에 공개되는 값)
   mailed    받지 못함 메일을 보낸 날 (out일 때). 비어 있으면 다음 갱신 때 다시 보낸다
+  kind      op(운영자 참여) / corp(기업 홍보곡) / 빈칸. 운영자용 표시를 따른 진입곡만
 한 번 정한 결과는 바꾸지 않는다: 받지 못한 투고는 고쳐서 다시 투고하면 새로 확인한다.
 2026-12-14 전에 들어온 투고(시험 투고 등)는 보지 않는다.
 
@@ -63,13 +68,16 @@ LOG = ROOT / "data" / "submissions.csv"
 SKIP = ROOT / "data" / "skip.csv"
 OUT_JSON = ROOT / "build" / "submissions.json"
 OUT_MD = ROOT / "build" / "submissions.md"
-LOG_F = ["sub", "day", "video", "channel", "status", "reason", "title", "artist", "creator", "released", "music", "mailed"]
+LOG_F = ["sub", "day", "video", "channel", "status", "reason", "title", "artist", "creator", "released", "music", "mailed", "kind"]
 FORM = "song-submission"
 START = "2026-12-14"          # 이 날(한국 시간)부터 들어온 투고만 자동으로 본다
 WEEK_CAP = 3                  # 같은 채널은 7일에 3곡까지
 CONFIRMS = ("confirm_ai_made", "confirm_paid_plan", "confirm_listing")
 # 12/14에 양식에 더한 칸. 바뀐 양식이 배포되기 전에 옛 양식으로 보낸 투고에는 이 칸이 아예 없으니, 칸이 있을 때만 본다
 CONFIRM_NEW = "confirm_korean"
+# 운영자용 표시 칸(양식을 ?admin으로 열 때만 보임). 운영 주소로 보낸 투고만 따른다 (2026-12-14)
+KIND_FIELDS = (("kind_op", "op"), ("kind_corp", "corp"))
+OP_DOMAIN = "orgelchart.com"
 KST = F.KST
 
 R_CONFIRM = "투고 양식의 확인 칸(AI로 직접 만든 곡, 유료 플랜, 한국어로 부른 곡, 게재 동의) 가운데 체크하지 않은 칸이 있습니다."
@@ -167,6 +175,17 @@ def precheck(d: dict) -> tuple[str | None, str | None]:
     return vid, None
 
 
+def declared_kind(d: dict) -> tuple[str, bool]:
+    """(따를 표시 'op'·'corp'·'', 체크했지만 따르지 않았는지). 체크가 하나이고 이메일이 운영 주소일 때만 따른다"""
+    got = [k for f, k in KIND_FIELDS if str(d.get(f) or "").strip() == "예"]
+    if not got:
+        return "", False
+    mail = clean(d.get("email"), 120).lower()
+    if len(got) == 1 and mail.endswith("@" + OP_DOMAIN):
+        return got[0], False
+    return "", True
+
+
 def judge(d: dict, vid: str, v: dict | None, ch: dict | None, rule_skip: dict, creators: dict[str, list[dict]]) -> tuple[str | None, dict]:
     """(이유 또는 None, 곡 정보). v: videos.list 결과(snippet·contentDetails·status), ch: channels.list 결과"""
     if vid in rule_skip["video"]:
@@ -237,7 +256,7 @@ def evaluate(subs: list[dict], log: list[dict], fetch, rule_skip: dict, creators
             accepted_at.setdefault(r["channel"], []).append(r["day"])
     in_video = {r["video"] for r in log if r["status"] == "in"}
 
-    new_rows = []
+    new_rows, ignored = [], []
     for sid, day, d, when in fresh:
         vid, why = pre[sid]
         info = {}
@@ -248,7 +267,8 @@ def evaluate(subs: list[dict], log: list[dict], fetch, rule_skip: dict, creators
         if why == "스팸":
             continue
         row = {"sub": sid, "day": day, "video": vid or "", "channel": info.get("channel", ""), "status": "out",
-               "reason": why or "", "title": "", "artist": "", "creator": "", "released": "", "music": "", "mailed": ""}
+               "reason": why or "", "title": "", "artist": "", "creator": "", "released": "", "music": "", "mailed": "",
+               "kind": ""}
         if not why:
             cid = info["channel"]
             artist = info["known"] or clean(d.get("artist"), 60)
@@ -262,10 +282,14 @@ def evaluate(subs: list[dict], log: list[dict], fetch, rule_skip: dict, creators
                 row.update({"status": "in", "reason": "", "title": clean(d.get("song_title"), 100) or vid, "artist": artist,
                             "creator": creator, "released": info["released"],
                             "music": music if S.HTTPS.match(music) else ""})
+                kind, skipped = declared_kind(d)
+                row["kind"] = kind
+                if skipped:
+                    ignored.append(row)
                 accepted_at.setdefault(key, []).append(day)
                 in_video.add(vid)
         new_rows.append(row)
-    return {"new": new_rows}
+    return {"new": new_rows, "ignored": ignored}
 
 
 def merge(log: list[dict], path: Path = S.ALL_CSV) -> dict:
@@ -280,18 +304,23 @@ def merge(log: list[dict], path: Path = S.ALL_CSV) -> dict:
     added, marked = 0, 0
     for vid, r in latest.items():
         have = by_v.get(vid)
+        kind = r.get("kind", "")
         if have:
             have["sub"] = "y"
             if r["title"]:
                 have["title"] = r["title"]
             if r["music"]:
                 have["music"] = r["music"]
+            if kind:                   # 운영자용 표시를 따른 투고면 그 표시로 (없으면 원래 표시를 그대로 둔다)
+                have["op"] = "y" if kind == "op" else ""
+                have["corp"] = "y" if kind == "corp" else ""
             have["note"] = (have.get("note") or "") + " · 투고"
             marked += 1
         else:
             rows.append({"id": f"yt_{vid}", "url": f"https://www.youtube.com/watch?v={vid}", "title": r["title"],
                          "artist": r["artist"], "creator": r["creator"] or r["artist"], "released": r["released"],
-                         "added": r["day"], "sub": "y", "corp": "", "op": "", "suno": "", "music": r["music"],
+                         "added": r["day"], "sub": "y", "corp": "y" if kind == "corp" else "",
+                         "op": "y" if kind == "op" else "", "suno": "", "music": r["music"],
                          "note": "투고 자동 진입"})
             added += 1
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
@@ -377,7 +406,8 @@ def selftest() -> int:
     ok = {"confirm_ai_made": "예", "confirm_paid_plan": "예", "confirm_korean": "예", "confirm_listing": "예"}
     def sub(i, url, extra=None, when="2026-12-15T01:00:00Z", **kw):
         return {"id": f"s{i}", "created_at": when, "data": {**ok, "youtube_url": url, "song_title": f"곡{i}", "artist": "새 아티스트",
-                                                             "release_date": "2026-11-20", **(extra or {}), **kw}}
+                                                             "release_date": "2026-11-20", "email": "fan@example.com",
+                                                             **(extra or {}), **kw}}
     V = {
         "aaaaaaaaaa1": vid("새 노래 (Official MV)"),
         "aaaaaaaaaa2": vid("새 노래 커버"),
@@ -394,6 +424,8 @@ def selftest() -> int:
         "aaaaaaaaac3": vid("셋 MV", ch="UCcap"), "aaaaaaaaac4": vid("넷 MV", ch="UCcap"),
         "aaaaaaaaad1": vid("블루룸 새 노래 MV", ch="UCGvOHbG9yoQua4RV7btHMxA", title_ch="블루룸 Blue Room"),
         "aaaaaaaaae1": vid("옛 양식 노래 MV", ch="UCold"),
+        # 운영자용 표시 칸 (채널을 모두 달리해 7일 3곡 제한과 섞이지 않게)
+        **{f"aaaaaaaaaf{n}": vid(f"표시 {n} MV", ch=f"UCkind{n}") for n in range(1, 6)},
     }
     subs = [sub(1, "https://youtu.be/aaaaaaaaaa1"), sub(2, "https://youtu.be/aaaaaaaaaa2"), sub(3, "https://youtu.be/aaaaaaaaaa3"),
             sub(4, "https://youtu.be/aaaaaaaaaa4", release_date="2026-06-01"), sub(5, "https://youtu.be/aaaaaaaaaa5"),
@@ -404,12 +436,18 @@ def selftest() -> int:
             sub(17, "https://example.com/x"), sub(18, "https://youtu.be/aaaaaaaaad1"),
             sub(19, "https://youtu.be/aaaaaaaaaa1", when="2026-12-10T01:00:00Z"), sub(20, "https://youtu.be/aaaaaaaaae1")]
     subs[-1]["data"].pop("confirm_korean")  # s20: 한국어 칸이 생기기 전 옛 양식으로 보낸 투고
+    op_mail = "hello@orgelchart.com"
+    subs += [sub(21, "https://youtu.be/aaaaaaaaaf1", kind_op="예", email=op_mail),               # 운영 주소 → 운영자 참여
+             sub(22, "https://youtu.be/aaaaaaaaaf2", kind_op="예"),                              # 다른 주소 → 따르지 않음
+             sub(23, "https://youtu.be/aaaaaaaaaf3", kind_corp="예", email="Ops@OrgelChart.com"),  # 대소문자 달라도 운영 주소
+             sub(24, "https://youtu.be/aaaaaaaaaf4", kind_op="예", kind_corp="예", email=op_mail),  # 둘 다 → 따르지 않음
+             sub(25, "https://youtu.be/aaaaaaaaaf5", kind_op="예", email="x@orgelchart.com.example.net")]  # 흉내 낸 주소
     fetch = lambda ids: ({i: V[i] for i in ids if i in V}, {})
     res = evaluate(subs, [], fetch, load_rule_skip(), by_channel())
     got = {r["sub"]: (r["status"], r["reason"][:14], r.get("creator", "")) for r in res["new"]}
     expect = {"s1": "in", "s2": "out", "s3": "out", "s4": "out", "s5": "out", "s6": "out", "s7": "out", "s8": "out",
               "s9": "out", "s10": "in", "s11": "out", "s12": "in", "s13": "in", "s14": "in", "s15": "out", "s16": "out",
-              "s17": "out", "s18": "in", "s20": "in"}
+              "s17": "out", "s18": "in", "s20": "in", "s21": "in", "s22": "in", "s23": "in", "s24": "in", "s25": "in"}
     bad = 0
     for k, want in expect.items():
         st = got.get(k, ("(없음)",))[0]
@@ -419,6 +457,41 @@ def selftest() -> int:
     if "s19" in got:
         print("XX  s19: 시작일 전 투고를 봄"); bad += 1
     print("김잉유 곡 창작자:", got["s10"][2], "· 블루룸 투고 창작자:", got["s18"][2])
+
+    # 운영자용 표시: 판정 결과의 kind와, 따르지 않은 투고 목록
+    kinds = {r["sub"]: r["kind"] for r in res["new"]}
+    want_kind = {"s1": "", "s21": "op", "s22": "", "s23": "corp", "s24": "", "s25": ""}
+    for k, want in want_kind.items():
+        ok_ = kinds.get(k) == want
+        bad += not ok_
+        print("ok " if ok_ else "XX ", k, "표시", repr(kinds.get(k)), "(기대", repr(want) + ")")
+    skipped = sorted(r["sub"] for r in res["ignored"])
+    ok_ = skipped == ["s22", "s24", "s25"]
+    bad += not ok_
+    print("ok " if ok_ else "XX ", "따르지 않은 표시:", skipped)
+
+    # 곡 목록에 들어가는지: 새 곡(s21 운영자 참여), 이미 있던 자동 수록 곡(s23 → 기업 홍보곡),
+    # 표시 없이 투고한 운영자 참여 곡은 원래 표시를 지킴(s1 영상이 이미 op=y로 있음)
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "songs_all.csv"
+        base = {k: "" for k in S.FIELDS}
+        with open(p, "w", encoding="utf-8-sig", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=S.FIELDS)
+            w.writeheader()
+            w.writerow({**base, "id": "yt_aaaaaaaaaf3", "url": "https://www.youtube.com/watch?v=aaaaaaaaaf3", "title": "자동",
+                        "artist": "기업", "released": "2026-11-20"})
+            w.writerow({**base, "id": "yt_aaaaaaaaaa1", "url": "https://www.youtube.com/watch?v=aaaaaaaaaa1", "title": "손",
+                        "artist": "운영자", "released": "2026-11-20", "op": "y"})
+        merge(res["new"], p)
+        with open(p, encoding="utf-8-sig", newline="") as f:
+            back = {S.video_id(r["url"]): r for r in csv.DictReader(f)}
+    for v_, want_op, want_corp in (("aaaaaaaaaf1", "y", ""), ("aaaaaaaaaf3", "", "y"), ("aaaaaaaaaa1", "y", ""),
+                                   ("aaaaaaaaaf2", "", ""), ("aaaaaaaaaf4", "", "")):
+        r = back.get(v_, {})
+        ok_ = r.get("op", "") == want_op and r.get("corp", "") == want_corp and r.get("sub") == "y"
+        bad += not ok_
+        print("ok " if ok_ else "XX ", "곡 목록", v_, "op", repr(r.get("op")), "corp", repr(r.get("corp")), "sub", repr(r.get("sub")))
     print("통과" if not bad else f"실패 {bad}건")
     return 1 if bad else 0
 
@@ -472,11 +545,14 @@ def main(argv=None) -> int:
         res = evaluate(subs, log, fetch, load_rule_skip(), by_channel())
         log += res["new"]
         write_log(log)
+        label = {"op": " (운영자 참여, 순위 없음)", "corp": " (기업 홍보곡, 순위 없음)"}
         for r in res["new"]:
             if r["status"] == "in":
-                lines.append(f"- 진입: 「{r['title']}」 · {r['artist']}")
+                lines.append(f"- 진입: 「{r['title']}」 · {r['artist']}{label.get(r['kind'], '')}")
             else:
                 lines.append(f"- 받지 못함: {r['video'] or '(링크 없음)'} — {r['reason']}")
+        for r in res["ignored"]:
+            lines.append(f"- 운영자용 표시를 따르지 않음(운영 주소가 아니거나 둘 다 체크, 보통 곡으로 실음): 「{r['title']}」")
     else:
         lines.append("- 네티파이·유튜브 값이 없어 새 투고는 보지 않음(기록에 있는 진입곡만 반영)")
     m = merge(log)

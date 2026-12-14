@@ -18,7 +18,7 @@ const when = iso => {
   const h = +m[4], ap = h < 12 ? "오전" : "오후", h12 = h === 12 ? 12 : h % 12;
   return `${+m[2]}월 ${+m[3]}일 ${ap} ${h12}시${+m[5] ? ` ${+m[5]}분` : ""}`;
 };
-const exLabel = k => k === "op" ? "운영자 참여 앨범" : k === "corp" ? "기업 홍보곡" : "";
+const exLabel = k => k === "op" ? "운영자 참여" :k === "corp" ? "기업 홍보곡" : "";
 const exShort = k => k === "op" ? "운영자<br>참여" : k === "corp" ? "기업<br>홍보곡" : "";
 const newTag = r => r.isNew ? '<span class="chg new" title="최근 7일 안에 차트에 새로 진입한 곡">NEW</span>' : "";
 const ytBtn = s => { const u = okUrl(s.url); return u ? `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(s.title)} 유튜브에서 보기">유튜브 보기</a>` : ""; };
