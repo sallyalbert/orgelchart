@@ -17,6 +17,7 @@
   build/notices.json     투고자에게 보낼 자동 메일 목록(수록 알림·순위 소식). scripts/notify.py가 보낸다
   build/summary.md       깃허브 Actions 요약
   data/champions.csv, data/all_leaders.csv, data/milestones.csv   월요일 발표 때 한 줄씩 더함
+  data/new_counts.csv    월요일 발표 때 그 주 신곡 차트 팀 수 (2026-12-14, 경보용)
 
 규칙 (2026-12-04 결정, 오르골차트 폴더의 API전환_설계.md)
   누적 차트: 2026-06-23 이후 발매곡 전체, 누적 조회수 순, 창작자당 3곡
@@ -56,6 +57,7 @@ CHART = ROOT / "site" / "data" / "chart.json"
 CHAMPS = ROOT / "data" / "champions.csv"
 LEADERS = ROOT / "data" / "all_leaders.csv"
 MILES = ROOT / "data" / "milestones.csv"
+COUNTS = ROOT / "data" / "new_counts.csv"   # 주마다 신곡 차트에 오른 팀 수(숫자는 우리 차트의 팀 수뿐). 12/14 경보용
 NOTICES = ROOT / "build" / "notices.json"
 CARDS = ROOT / "site" / "cards"
 
@@ -70,6 +72,7 @@ ORD = ["첫째", "둘째", "셋째", "넷째", "다섯째"]
 CHAMP_F = ["week", "name", "id", "title", "artist", "creator", "url"]
 LEAD_F = ["week", "name", "id", "title", "artist", "creator", "url"]
 MILE_F = ["id", "kind", "week"]
+COUNT_F = ["week", "teams"]
 
 
 def day(s: str) -> dt.date:
@@ -204,7 +207,8 @@ def announce(all_rows, new_rows, week: str, champs: list[dict], miles: list[dict
     if top and top.get("sub"):
         news.append(f"신곡 차트 1위: 「{top['title']}」 · {top['artist']}" + (" (배지는 요청하면 보냄)" if official else " (시범 주라 배지 없음)"))
         note("new1", top)
-    return {"week": week, "name": week_name(week), "pilot": not official, "champion": champ or (
+    teams = sum(1 for r in new_rows if r["rank"])
+    return {"week": week, "name": week_name(week), "pilot": not official, "newTeams": teams, "champion": champ or (
         {k: top[k] for k in ("id", "title", "artist", "creator", "url")} if top else None), "recorded": bool(champ),
         "news": news, "notices": notices, "leader": leader, "leaderWeeks": streak(leaders, week) if leader else 0}
 
@@ -316,6 +320,7 @@ def main(argv=None) -> int:
         if ann["leader"]:
             x = ann["leader"]
             lines.append(f"누적 1위: 「{x['title']}」 · {x['artist']} — {ann['leaderWeeks']}주 연속, 기록함")
+        lines.append(f"신곡 차트 팀 수: {ann['newTeams']}팀")
         lines.append("투고곡 소식: " + ("없음" if not ann["news"] else f"{len(ann['news'])}건 (자동 메일로 알림)"))
         lines += ["- " + n for n in ann["news"]]
     todo = listed(all_rows, new_rows, miles)
@@ -336,6 +341,9 @@ def main(argv=None) -> int:
         write_csv(CHAMPS, sorted(champs, key=lambda c: c["week"]), CHAMP_F)
         write_csv(LEADERS, sorted(leaders, key=lambda c: c["week"]), LEAD_F)
         write_csv(MILES, miles, MILE_F)
+        counts = [c for c in read_csv(COUNTS) if c.get("week") != ann["week"]]
+        counts.append({"week": ann["week"], "teams": ann["newTeams"]})
+        write_csv(COUNTS, sorted(counts, key=lambda c: c["week"])[-26:], COUNT_F)   # 반년치만
     elif ANNOUNCE.exists():
         ANNOUNCE.unlink()
     return 0
