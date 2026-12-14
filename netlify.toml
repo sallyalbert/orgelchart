@@ -22,3 +22,10 @@
   for = "/cards/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+# 운영자 승인·거절 페이지(승인 요청 메일의 버튼으로만 엶)도 검색에서 빼기 (2026-12-14)
+[[headers]]
+  for = "/review/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"

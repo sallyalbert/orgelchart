@@ -3,14 +3,20 @@
 // 네티파이가 투고 양식(song-submission)에서 스팸 검사를 통과한 제출을 받을 때마다 이 함수를 부른다.
 // 파일 이름 submission-created가 곧 "양식 제출" 이벤트 이름이다(네티파이의 이벤트 함수 규칙).
 // 하는 일: 투고자에게 "투고가 접수되었습니다" 메일 한 통을 Resend로 보낸다.
-// 2026-12-14부터 수록 여부는 깃허브 Actions(scripts/submissions.py)가 매일 갱신 때 자동으로 확인하고, 결과 메일도 거기서 보낸다.
+// 수록 여부는 깃허브 Actions(scripts/submissions.py)가 확인하고, 결과 메일과 운영자 승인 요청 메일도 거기서 보낸다.
+// 투고(song-submission)나 운영자의 승인·거절(review, /review/ 페이지)이 들어오면 워크플로 '투고 확인'(submission.yml)을
+// 바로 불러 1~2분 안에 확인이 돈다(2026-12-14). 못 불러도 매일 갱신 때 한 번 더 확인한다.
 // 빼 달라는 요청·신고 양식(report)이 들어오면 운영자에게 바로 알림 메일을 보낸다(경보, 2026-12-14).
 //
-// 필요한 환경 변수(네티파이 Project configuration → Environment variables): RESEND_API_KEY (보내기 전용 키)
+// 필요한 환경 변수(네티파이 Project configuration → Environment variables): RESEND_API_KEY (보내기 전용 키),
+// GH_DISPATCH_TOKEN (매일 갱신 함수 daily-chart와 같은 깃허브 토큰)
 // 키가 없거나 보내기에 실패해도 투고 접수 자체에는 영향이 없다(투고는 이미 네티파이에 저장된 뒤다).
 
 const FORM = "song-submission";
 const REPORT_FORM = "report";
+const REVIEW_FORM = "review";
+const REPO = "sallyalbert/orgelchart";
+const CHECK_WORKFLOW = "submission.yml";
 const FROM = "오르골 차트 <hello@orgelchart.com>";
 const REPLY_TO = "hello@orgelchart.com";
 const SITE = "https://orgelchart.com";
@@ -88,7 +94,7 @@ export function compose(data) {
     "",
     `「${title}」${artist ? ` (${artist})` : ""} 투고가 접수되었습니다. 보내 주셔서 고맙습니다.`,
     "",
-    "수록 기준을 자동으로 확인해, 통과하면 다음 갱신(매일 한 번) 때 차트에 진입합니다. 진입하면 알려 드리고, 받지 못하면 그 이유를 알려 드리겠습니다.",
+    "수록 기준을 확인해, 통과하면 다음 갱신(매일 한 번) 때 차트에 진입합니다. 창작자 명단에 없는 창작자의 곡은 운영자가 영상을 한 번 더 보고 정합니다. 진입하면 알려 드리고, 받지 못하면 그 이유를 알려 드리겠습니다.",
     "",
     "접수 내용",
     ...rows.map(([k, v]) => `- ${k}: ${v}`),
@@ -108,7 +114,7 @@ export function compose(data) {
   const html = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.7;color:#222;max-width:560px">
 ${p("안녕하세요, 오르골 차트입니다.")}
 ${p(`「${esc(title)}」${artist ? ` (${esc(artist)})` : ""} 투고가 접수되었습니다. 보내 주셔서 고맙습니다.`)}
-${p("수록 기준을 자동으로 확인해, 통과하면 다음 갱신(매일 한 번) 때 차트에 진입합니다. 진입하면 알려 드리고, 받지 못하면 그 이유를 알려 드리겠습니다.")}
+${p("수록 기준을 확인해, 통과하면 다음 갱신(매일 한 번) 때 차트에 진입합니다. 창작자 명단에 없는 창작자의 곡은 운영자가 영상을 한 번 더 보고 정합니다. 진입하면 알려 드리고, 받지 못하면 그 이유를 알려 드리겠습니다.")}
 <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;width:100%;margin:0 0 16px;background:#f5f4f0;border:1px solid #dcdad3;border-radius:8px">
 <tr><td style="padding:14px 18px">
 <div style="margin:0 0 6px;font-size:13px;font-weight:bold;color:#444">접수 내용</div>
@@ -181,6 +187,31 @@ async function sendReport(payload) {
   return new Response("ok");
 }
 
+// 깃허브 워크플로 '투고 확인'을 부른다. 실패해도 매일 갱신 때 다시 확인하므로 기록만 남긴다(토큰 값은 남기지 않음)
+async function dispatchCheck(why) {
+  const token = (globalThis.Netlify?.env?.get("GH_DISPATCH_TOKEN")) || process.env.GH_DISPATCH_TOKEN;
+  if (!token) {
+    console.log(`투고 확인을 부르지 않음(GH_DISPATCH_TOKEN 없음): ${why}. 매일 갱신 때 확인합니다`);
+    return;
+  }
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${CHECK_WORKFLOW}/dispatches`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json",
+        "User-Agent": "orgelchart-submission-created",
+      },
+      body: JSON.stringify({ ref: "main" }),
+    });
+    console.log(r.status === 204 ? `투고 확인을 불렀습니다: ${why}` : `투고 확인 부르기 실패 ${r.status}: ${why}`);
+  } catch (e) {
+    console.log(`투고 확인 부르기 실패(${String(e).slice(0, 100)}): ${why}`);
+  }
+}
+
 export default async (req) => {
   let payload;
   try {
@@ -189,10 +220,22 @@ export default async (req) => {
     return new Response("bad request", { status: 400 });
   }
   if (payload && payload.form_name === REPORT_FORM) return sendReport(payload);
+  if (payload && payload.form_name === REVIEW_FORM) {
+    // 운영자의 승인·거절: 서명은 깃허브 쪽(submissions.py)이 확인한다. 여기서는 바로 확인을 부르기만
+    if (clean((payload.data || {})["bot-field"])) return new Response("skip");
+    await dispatchCheck(`결정 ${payload.id || ""}`);
+    return new Response("ok");
+  }
   if (!payload || (payload.form_name && payload.form_name !== FORM)) return new Response("skip");
 
   const data = payload.data || {};
   if (clean(data["bot-field"])) return new Response("skip");
+  const res = await sendReceipt(payload, data);
+  await dispatchCheck(`투고 ${payload.id || ""}`);
+  return res;
+};
+
+async function sendReceipt(payload, data) {
   const to = clean(data.email, 120);
   if (!validEmail(to)) {
     console.log("접수 확인 메일 건너뜀: 이메일 주소 형식이 아님");
@@ -222,4 +265,4 @@ export default async (req) => {
   }
   console.log(`접수 확인 메일 보냄: ${payload.id || ""}`);
   return new Response("ok");
-};
+}

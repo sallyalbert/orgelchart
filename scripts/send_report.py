@@ -5,6 +5,7 @@
   - 인스타그램 카드 5장(PNG)을 첨부
   - 본문: 인스타그램 캡션, 그날 요약(신곡·누적 상위, 투고곡 소식, 빠진 곡)
   - 경보(2026-12-14): 신곡 차트 팀 수가 2주 연속 ALERT_TEAMS(기본 8)팀 미만이면 제목 앞에 [경보]
+  - 승인을 기다리는 투고(2026-12-14): 명단 밖 창작자의 투고 가운데 운영자가 아직 승인·거절하지 않은 곡 목록
   - 월간 숫자(2026-12-14): 그달 첫 월요일 발표 메일에 지난 숫자를 붙인다. 신곡 차트 팀 수(주별),
     투고 자동 진입·받지 못함, 신고 건수(네티파이 report 양식), 사람이 저장소를 고친 횟수(봇이 아닌 커밋)
 요약의 조회수 숫자는 메일에 넣지 않는다(YouTube API 정책: 받은 통계를 30일 넘게 보관하지 않음. 메일함은 오래 남는다).
@@ -62,6 +63,19 @@ def alert_line(limit: int) -> str:
     return ""
 
 
+def waiting_block() -> str:
+    """운영자 승인을 기다리는 투고(명단 밖 창작자의 곡, data/submissions.csv의 wait). 없으면 빈 글자"""
+    rows = [r for r in read_rows(SUBS) if r.get("status") == "wait"]
+    if not rows:
+        return ""
+    lines = [f"── 승인을 기다리는 투고 {len(rows)}곡 ──"]
+    lines += [f"- https://www.youtube.com/watch?v={r['video']} (투고 {r['day']}, "
+              + (f"승인 요청 메일 {r['asked']})" if r.get("asked") else "승인 요청 메일 아직 못 보냄)") for r in rows]
+    lines.append("'[오르골 차트 승인 요청]' 메일의 승인·거절 버튼으로 정해 주세요. "
+                 "요청 메일이 오지 않았으면 깃허브 Secrets에 REVIEW_SECRET이 있는지 확인해 주세요.")
+    return "\n".join(lines)
+
+
 def first_monday(ann: dict) -> bool:
     """발표한 날(그 주 다음 월요일)이 그달 첫 월요일인지"""
     import datetime as dt
@@ -112,7 +126,8 @@ def monthly(ann: dict) -> str:
     subs = [r for r in read_rows(SUBS) if r.get("day", "") >= since]
     lines = ["── 이달의 숫자 (지난 30일) ──",
              "신곡 차트 팀 수(주별): " + (" → ".join(f"{r['week'][5:]} {r['teams']}팀" for r in counts) or "기록 없음"),
-             f"투고: 진입 {sum(1 for r in subs if r['status'] == 'in')}곡 · 받지 못함 {sum(1 for r in subs if r['status'] == 'out')}곡",
+             f"투고: 진입 {sum(1 for r in subs if r['status'] == 'in')}곡 · 받지 못함 {sum(1 for r in subs if r['status'] == 'out')}곡"
+             f" · 승인 기다림 {sum(1 for r in subs if r['status'] == 'wait')}곡",
              f"신고: {reports_count()}",
              f"사람이 저장소를 고친 횟수: {human_commits()}",
              "경보가 없고 숫자가 크게 바뀌지 않았으면 할 일은 없습니다."]
@@ -128,6 +143,7 @@ def compose(ann: dict, summary: str, caption: str, cards: list[Path]) -> dict:
     parts = []
     if alert:
         parts.append("⚠ 경보: " + alert)
+    parts.append(waiting_block())
     if cards:
         parts.append(f"인스타그램 카드 {len(cards)}장을 첨부했습니다. 아래 캡션과 함께 올리시면 됩니다.")
     else:
