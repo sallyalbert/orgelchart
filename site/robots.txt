@@ -1,3 +1,7 @@
 User-agent: *
 Disallow: /badge/
 Disallow: /cards/
+
+Sitemap: https://orgelchart.com/sitemap.xml
+
+#DaumWebMasterTool:cff29deb9cdf9b94b9e2f275158e13e00d1992b9cc868f62ba2528f2453c154c:51hRLgTJBLVdxbR1mhmmuw==
