@@ -24,7 +24,7 @@
 | `site/cards/<주>/` | 월요일 발표 카드 5장과 게시 문안(조회수 숫자 없음). 최근 8주만 남김 |
 | `site/covers/`, `site/data/covers.json` | 투고 때 사용 동의하고 받은 커버만 |
 | `scripts/fetch_views.py` | YouTube API로 누적 조회수 받기 → `build/views.json`(저장소에 없음) |
-| `scripts/build_charts.py` | 차트 만들기 → `site/data/chart.json`. 월요일 오전 10시 뒤면 그 전주 신곡 1위 발표 |
+| `scripts/build_charts.py` | 차트 만들기 → `site/data/chart.json`. 월요일 오전 10시 뒤면 그 전주 신곡 1위 발표. 첫 화면(`site/index.html`) 표시 사이에 누적 차트 목록(순위·곡명·아티스트, 숫자 없음)을 글자로 써 넣는다(검색 로봇용, 배포본에만. 2026-12-18) |
 | `scripts/make_cards.py` | 월요일 발표 때 카드 만들기(플레이라이트·크로미움 필요) |
 | `scripts/add_cover.py` | 커버 넣기·빼기 |
 | `scripts/find_new.py` | 신곡 후보 찾기. 매주 일요일 운영자에게 후보 메일 (워크플로 `find-new.yml`) |
