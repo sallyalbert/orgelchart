@@ -13,6 +13,8 @@
 
 출력
   site/data/chart.json   화면이 읽는 파일 (저장소에 올리지 않음. 매일 새로 만들어 배포만 한다)
+  site/index.html        첫 화면 표시 사이에 누적 차트 목록(순위·곡명·아티스트, 조회수 숫자 없음)과 기준 시각을 글자로 써 넣는다.
+                         자바스크립트를 읽지 않는 검색 로봇도 곡 이름을 읽게 하려고 (2026-12-18). 배포본에만 쓰고 커밋하지 않는다
   build/announce.json    월요일 발표가 있을 때 그 내용 (카드·요약용)
   build/notices.json     투고자에게 보낼 자동 메일 목록(수록 알림·순위 소식). scripts/notify.py가 보낸다
   build/summary.md       깃허브 Actions 요약
@@ -40,8 +42,10 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import html
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -60,6 +64,9 @@ MILES = ROOT / "data" / "milestones.csv"
 COUNTS = ROOT / "data" / "new_counts.csv"   # 주마다 신곡 차트에 오른 팀 수(숫자는 우리 차트의 팀 수뿐). 12/14 경보용
 NOTICES = ROOT / "build" / "notices.json"
 CARDS = ROOT / "site" / "cards"
+HOME = ROOT / "site" / "index.html"
+HOME_LIST = ("<!-- 목록: build_charts.py가 채움 -->", "<!-- /목록 -->")
+HOME_WK = ("<!-- 기준: build_charts.py가 채움 -->", "<!-- /기준 -->")
 
 CUTOFF = "2026-06-23"      # 이 날 이후 발매곡만
 OFFICIAL = "2027-01-04"    # 정식 운영 첫 주(월). 신곡 1위 기록과 배지는 이 주부터
@@ -167,6 +174,55 @@ def public(r: dict) -> dict:
     if r.get("music"):
         o["music"] = r["music"]
     return o
+
+
+# ---------------------------------------------------------------- 첫 화면 글자 (검색 로봇용, 2026-12-18)
+
+def esc(s) -> str:
+    return html.escape(str(s or ""), quote=True)
+
+
+def when(iso) -> str:
+    """chart.js의 when()과 같은 글자: '12월 18일 오전 10시'"""
+    m = re.match(r"^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)", str(iso or ""))
+    if not m:
+        return ""
+    h, mi = int(m[4]), int(m[5])
+    ap, h12 = ("오전" if h < 12 else "오후"), (12 if h == 12 else h % 12)
+    return f"{int(m[2])}월 {int(m[3])}일 {ap} {h12}시" + (f" {mi}분" if mi else "")
+
+
+def home_row(r: dict) -> str:
+    """chart.js의 songRow와 같은 틀. 커버 대신 빈 칸, 조회수 숫자와 음원 버튼은 넣지 않는다."""
+    if r["rank"] is None:
+        lab = "운영자 참여" if r["kind"] == "op" else "기업 홍보곡"
+        rk = f'<span class="exk {esc(r["kind"])}" aria-label="{lab}, 순위 없음">{lab.replace(" ", "<br>")}</span>'
+    else:
+        rk = f'<span class="n" aria-label="{r["rank"]}위">{r["rank"]}</span>'
+    url = r["url"] if str(r["url"]).startswith("https://www.youtube.com/") else ""
+    yt = (f'<a class="btn" href="{esc(url)}" target="_blank" rel="noopener" aria-label="{esc(r["title"])} 유튜브에서 보기">'
+          "유튜브 보기</a>") if url else ""
+    return (f'<li class="r"><div class="rk">{rk}</div><span class="mini" aria-hidden="true"></span>'
+            f'<div class="info"><b class="t">{esc(r["title"])}</b><span class="a">{esc(r["artist"])}</span></div>'
+            f'<div class="end">{yt}</div></li>')
+
+
+def fill(text: str, mark: tuple[str, str], inner: str) -> str:
+    i = text.find(mark[0])
+    j = text.find(mark[1], i + len(mark[0])) if i >= 0 else -1
+    if i < 0 or j < 0:
+        raise ValueError(f"표시가 없습니다: {mark[0]}")
+    return text[:i + len(mark[0])] + inner + text[j:]
+
+
+def home_page(text: str, all_rows: list[dict], chart: dict) -> str:
+    """첫 화면(site/index.html)의 표시 사이에 누적 차트 목록과 기준 시각을 넣는다. 다시 돌려도 같은 결과."""
+    rows = "\n" + "\n".join(home_row(r) for r in all_rows) + "\n" if all_rows else ""
+    text = fill(text, HOME_LIST, rows)
+    wk = f"누적 차트{' (시범)' if chart['pilot'] else ''}"
+    if when(chart.get("asOf")):
+        wk += f' · <span class="nw">{esc(when(chart["asOf"]))} 기준</span>'
+    return fill(text, HOME_WK, wk)
 
 
 # ---------------------------------------------------------------- 월요일 발표
@@ -333,6 +389,10 @@ def main(argv=None) -> int:
         print("\n(검사만 했습니다. 파일은 쓰지 않았습니다)")
         return 0
     write_json(CHART, chart)
+    try:   # 첫 화면 글자는 없어도 차트는 돌아가므로, 실패해도 갱신은 계속한다
+        HOME.write_text(home_page(HOME.read_text(encoding="utf-8"), all_rows, chart), encoding="utf-8")
+    except (OSError, ValueError) as e:
+        print("경고: 첫 화면에 차트 목록을 넣지 못했습니다:", e)
     write_json(NOTICES, {"date": today.isoformat(), "week": this_week, "items": todo + (ann["notices"] if ann else [])})
     SUMMARY.parent.mkdir(parents=True, exist_ok=True)
     SUMMARY.write_text(report + "\n", encoding="utf-8")

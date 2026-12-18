@@ -205,6 +205,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # 투고 기록(data/submissions.csv)은 '투고 확인' 단계가 따로 올린다(두 곳에서 같은 파일을 고쳐 부딪히지 않게)
+          # 첫 화면의 차트 목록(build_charts.py가 써 넣음)은 배포본에만 둔다. 되돌려 두어야 아래 pull --rebase가 막히지 않는다 (2026-12-18)
+          git checkout -- site/index.html
           git add data/champions.csv data/all_leaders.csv data/milestones.csv data/new_counts.csv site/cards
           if git diff --cached --quiet; then exit 0; fi
           if [ -f build/announce.json ]; then
