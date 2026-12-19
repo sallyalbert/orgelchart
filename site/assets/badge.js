@@ -2,6 +2,7 @@
    메뉴에 없는 페이지. 1위 축하 이메일에 이 주소를 넣거나, 여기서 받은 PNG를 붙여 보낸다.
    k=new(기본): 오르골 신곡 차트 1위 — data/chart.json의 champions
    k=all: 오르골 차트 1위 — data/chart.json의 leaders (2026-12-19 결정: 두 차트 1위 모두 매주 배지. 요청하면 보냄)
+   plain=1: 곡명·창작자를 뺀 배지(인스타그램 카드의 1위 칸용. 카드에는 곡명이 크게 따로 있음)
    곡명·창작자만 쓰고 조회수는 없다. */
 (() => {
 const {esc, getJSON, toast} = window.Orgel;
@@ -44,7 +45,7 @@ const KIND = {
   new: {bg: "#1d1917", lines: [["오르골", 64, 300, 196], ["신곡 차트", 118, 520, 312]], label: "오르골 신곡 차트 1위"},
 };
 
-async function draw(champ, kind) {
+async function draw(champ, kind, plain = false) {
   const K = KIND[kind];
   const SANS = "'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
   const DISPLAY = "'Black Han Sans', 'Noto Sans KR', sans-serif";
@@ -69,9 +70,13 @@ async function draw(champ, kind) {
     x.fillStyle = "#fff"; x.font = `400 ${fitSize(x, t, DISPLAY, size, maxW)}px ${DISPLAY}`; x.fillText(t, C, y);
   }
   x.fillStyle = "#e9b949"; x.font = `400 ${fitSize(x, "1위", DISPLAY, 300, 600)}px ${DISPLAY}`; x.fillText("1위", C, 540);
-  x.fillStyle = "#f6dc9a"; x.font = `700 26px ${SANS}`; x.fillText(sub, C, 598);
-  x.fillStyle = "#fff"; x.fillText(fitText(x, champ.title, 700, SANS, 30, 470), C, 644);
-  x.fillStyle = "#f6dc9a"; x.fillText(fitText(x, champ.artist, 700, SANS, 22, 360), C, 680);
+  if (plain) {   // 카드용: 주 이름만 조금 크게
+    x.fillStyle = "#f6dc9a"; x.font = `700 36px ${SANS}`; x.fillText(sub, C, 630);
+  } else {
+    x.fillStyle = "#f6dc9a"; x.font = `700 26px ${SANS}`; x.fillText(sub, C, 598);
+    x.fillStyle = "#fff"; x.fillText(fitText(x, champ.title, 700, SANS, 30, 470), C, 644);
+    x.fillStyle = "#f6dc9a"; x.fillText(fitText(x, champ.artist, 700, SANS, 22, 360), C, 680);
+  }
   return new Promise(res => cv.toBlob(res, "image/png"));
 }
 
@@ -95,7 +100,7 @@ async function draw(champ, kind) {
   document.title = `${champ.name} ${label} 배지 — 오르골 차트`;
   $("#bt").textContent = `${champ.name} ${label} 배지`;
   $("#bl").textContent = `「${champ.title}」 ${champ.artist}, ${label}를 축하합니다. 배지 이미지를 내려받아 썸네일이나 앨범 소개에 자유롭게 쓰세요.`;
-  const blob = await draw(champ, kind);
+  const blob = await draw(champ, kind, params.get("plain") === "1");
   const url = URL.createObjectURL(blob);
   const file = `orgelchart-${champ.week}-${kind}-no1.png`;
   const link = "https://orgelchart.com/";

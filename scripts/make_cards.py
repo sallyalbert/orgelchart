@@ -94,18 +94,24 @@ def render(dest: Path) -> list[Path]:
     return files
 
 
-def render_badge(week: str, kind: str = "new") -> Path | None:
+CARD_BADGES = ROOT / "build" / "card_badges.json"   # 카드의 1위 칸에 넣을 배지(정식 주만). card.html이 읽는다
+
+
+def render_badge(week: str, kind: str = "new", plain: bool = False) -> Path | None:
     """사이트의 배지 페이지(/badge/?w=주&k=new|all)가 그린 PNG를 그대로 받아 build/에. 실패해도 카드는 계속.
-    new(오르골 신곡 차트 1위) → build/badge-<주>.png, all(오르골 차트 1위) → build/badge-all-<주>.png"""
+    new(오르골 신곡 차트 1위) → build/badge-<주>.png, all(오르골 차트 1위) → build/badge-all-<주>.png
+    plain=True(곡명·창작자 뺀 카드용) → build/badge-card-<new|all>-<주>.png"""
     import base64
     from playwright.sync_api import sync_playwright
     srv = serve(ROOT / "site")
-    dest = ROOT / "build" / (f"badge-{week}.png" if kind == "new" else f"badge-all-{week}.png")
+    dest = ROOT / "build" / (f"badge-card-{kind}-{week}.png" if plain else
+                             f"badge-{week}.png" if kind == "new" else f"badge-all-{week}.png")
     try:
         with sync_playwright() as p:
             b = p.chromium.launch()
             pg = b.new_page()
-            pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/badge/?w={week}&k={kind}", wait_until="networkidle")
+            pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/badge/?w={week}&k={kind}{'&plain=1' if plain else ''}",
+                    wait_until="networkidle")
             pg.wait_for_selector("#out img", timeout=30000)
             data = pg.evaluate("""async () => {
                 const r = await fetch(document.querySelector('#out img').src);
@@ -151,16 +157,23 @@ def main(argv=None) -> int:
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
+    # 정식 주면 카드의 1위 칸(표지·이번 주 신곡 1위)에 배지를 넣는다 (2026-12-19). 시범 주는 오르골 그림 그대로
+    kinds = [k for k, ok in (("all", ann.get("leader")), ("new", ann.get("recorded"))) if ok]
+    card_badges = {}
+    for kind in kinds:
+        f = render_badge(ann["week"], kind, plain=True)
+        if f:
+            card_badges[kind] = "/" + f.relative_to(ROOT).as_posix()
+    CARD_BADGES.write_text(json.dumps(card_badges) + "\n", encoding="utf-8")
     files = render(dest)
     (dest / "caption.txt").write_text(caption(c, ann), encoding="utf-8")
     (dest / "meta.json").write_text(json.dumps({"name": ann["name"], "pilot": ann.get("pilot", False)},
                                                ensure_ascii=False) + "\n", encoding="utf-8")
     update_index(a.keep)
-    for kind, ok in (("new", ann.get("recorded")), ("all", ann.get("leader"))):
-        if ok:
-            badge = render_badge(ann["week"], kind)
-            if badge:
-                print(f"1위 배지({kind}):", badge.relative_to(ROOT))
+    for kind in kinds:
+        badge = render_badge(ann["week"], kind)
+        if badge:
+            print(f"1위 배지({kind}):", badge.relative_to(ROOT))
     print(f"{ann['week']} ({ann['name']}) 카드 {len(files)}장:")
     for f in files + [dest / "caption.txt"]:
         print("  ", f.relative_to(ROOT))
