@@ -58,7 +58,7 @@ def alert_line(limit: int) -> str:
     """신곡 차트 팀 수가 2주 연속 limit팀 미만이면 경보 문장"""
     counts = [r for r in read_rows(COUNTS) if r.get("teams", "").isdigit()]
     if len(counts) >= 2 and all(int(r["teams"]) < limit for r in counts[-2:]):
-        return (f"신곡 차트가 2주 연속 {limit}팀 미만입니다({counts[-2]['teams']}팀 → {counts[-1]['teams']}팀). "
+        return (f"오르골 신곡 차트가 2주 연속 {limit}팀 미만입니다({counts[-2]['teams']}팀 → {counts[-1]['teams']}팀). "
                 "명단 고정을 다시 볼 때입니다: 창작자 등록제, 명단 늘리기, 신곡 기간 조정 가운데 고르면 됩니다.")
     return ""
 
@@ -125,7 +125,7 @@ def monthly(ann: dict) -> str:
     since = (dt.date.fromisoformat(ann["week"]) + dt.timedelta(days=7 - 30)).isoformat()
     subs = [r for r in read_rows(SUBS) if r.get("day", "") >= since]
     lines = ["── 이달의 숫자 (지난 30일) ──",
-             "신곡 차트 팀 수(주별): " + (" → ".join(f"{r['week'][5:]} {r['teams']}팀" for r in counts) or "기록 없음"),
+             "오르골 신곡 차트 팀 수(주별): " + (" → ".join(f"{r['week'][5:]} {r['teams']}팀" for r in counts) or "기록 없음"),
              f"투고: 진입 {sum(1 for r in subs if r['status'] == 'in')}곡 · 받지 못함 {sum(1 for r in subs if r['status'] == 'out')}곡"
              f" · 승인 기다림 {sum(1 for r in subs if r['status'] == 'wait')}곡",
              f"신고: {reports_count()}",

@@ -24,6 +24,8 @@
 규칙 (2026-12-04 결정, 오르골차트 폴더의 API전환_설계.md)
   누적 차트: 2026-06-23 이후 발매곡 전체, 누적 조회수 순, 창작자당 3곡
   신곡 차트: 발매 8주(56일) 이내, 누적 조회수 순, 창작자당 1곡
+  화면·메일·카드에서 부르는 이름(2026-12-19 결정): 누적 차트 = '오르골 차트', 신곡 차트 = '오르골 신곡 차트'.
+  코드 안의 all·new, 주석의 '누적 차트'·'신곡 차트'는 그대로 둔다
   운영자 참여(op)·기업 홍보곡(corp): 순위 번호 없이 '–', 다른 곡 순위에서 뺌
   운영자가 찾은 곡은 조회수 5,000회 이상(투고곡은 제한 없음). 미달이면 화면에서 숨김 (수노 v6 예외는 2026-12-04에 없앰)
   매일 한 번 갱신(오전 10시 무렵), 매주 월요일 갱신 때 신곡 차트 1위를 그 전주(월~일)의 신곡 1위로 기록
@@ -219,7 +221,7 @@ def home_page(text: str, all_rows: list[dict], chart: dict) -> str:
     """첫 화면(site/index.html)의 표시 사이에 누적 차트 목록과 기준 시각을 넣는다. 다시 돌려도 같은 결과."""
     rows = "\n" + "\n".join(home_row(r) for r in all_rows) + "\n" if all_rows else ""
     text = fill(text, HOME_LIST, rows)
-    wk = f"누적 차트{' (시범)' if chart['pilot'] else ''}"
+    wk = f"오르골 차트{' (시범)' if chart['pilot'] else ''}"
     if when(chart.get("asOf")):
         wk += f' · <span class="nw">{esc(when(chart["asOf"]))} 기준</span>'
     return fill(text, HOME_WK, wk)
@@ -251,17 +253,17 @@ def announce(all_rows, new_rows, week: str, champs: list[dict], miles: list[dict
         if not r.get("sub") or not r["rank"]:
             continue
         if r["rank"] == 1 and (r["id"], "all1") not in done:
-            news.append(f"처음 누적 차트 1위: 「{r['title']}」 · {r['artist']}")
+            news.append(f"처음 오르골 차트 1위: 「{r['title']}」 · {r['artist']}")
             miles.append({"id": r["id"], "kind": "all1", "week": week})
             if (r["id"], "all10") not in done:   # 1위로 바로 오르면 '10위 안' 소식은 따로 보내지 않는다
                 miles.append({"id": r["id"], "kind": "all10", "week": week})
             note("all1", r)
         elif r["rank"] <= 10 and (r["id"], "all10") not in done:
-            news.append(f"처음 누적 차트 10위 안({r['rank']}위): 「{r['title']}」 · {r['artist']}")
+            news.append(f"처음 오르골 차트 10위 안({r['rank']}위): 「{r['title']}」 · {r['artist']}")
             miles.append({"id": r["id"], "kind": "all10", "week": week})
             note("all10", r)
     if top and top.get("sub"):
-        news.append(f"신곡 차트 1위: 「{top['title']}」 · {top['artist']}" + (" (배지는 요청하면 보냄)" if official else " (시범 주라 배지 없음)"))
+        news.append(f"오르골 신곡 차트 1위: 「{top['title']}」 · {top['artist']}" + (" (배지는 요청하면 보냄)" if official else " (시범 주라 배지 없음)"))
         note("new1", top)
     teams = sum(1 for r in new_rows if r["rank"])
     return {"week": week, "name": week_name(week), "pilot": not official, "newTeams": teams, "champion": champ or (
@@ -356,11 +358,11 @@ def main(argv=None) -> int:
     # 보고
     lines = [f"## 오르골 차트 {today.isoformat()} ({'시범' if chart['pilot'] else '정식'})",
              f"조회수 기준 {chart['asOf']} ({chart['source']}), 곡 {len(songs)}곡",
-             f"신곡 차트 {len(new_rows)}곡 · 누적 차트 {len(all_rows)}곡",
+             f"오르골 신곡 차트 {len(new_rows)}곡 · 오르골 차트 {len(all_rows)}곡",
              f"음원 듣기 버튼 {len({r['id'] for r in all_rows + new_rows if r.get('music')})}곡 (투고곡만)",
-             "", "### 신곡 차트 (발매 8주 이내)"]
+             "", "### 오르골 신곡 차트 (발매 8주 이내)"]
     lines += [f"{r['rank'] or '–'}. {r['title']} · {r['artist']} — {r['views']:,}회" for r in new_rows[:5]]
-    lines += ["", "### 누적 차트"]
+    lines += ["", "### 오르골 차트 (누적)"]
     lines += [f"{r['rank'] or '–'}. {r['title']} · {r['artist']} — {r['views']:,}회" for r in all_rows[:5]]
     if hidden:
         lines += ["", "### 5,000회 미만이라 숨긴 곡 (운영자 선정곡)"] + [f"- {s['title']} · {s['artist']} ({s['views']:,}회)" for s in hidden]
@@ -372,11 +374,11 @@ def main(argv=None) -> int:
     if ann:
         lines += ["", f"### 월요일 발표: {ann['name']}{' (시범)' if ann['pilot'] else ''}"]
         c = ann["champion"]
-        lines.append(f"신곡 1위: 「{c['title']}」 · {c['artist']}" + (" — 역대 1위에 기록함" if ann["recorded"] else "") if c else "신곡 차트에 곡이 없음")
+        lines.append(f"신곡 1위: 「{c['title']}」 · {c['artist']}" + (" — 역대 1위에 기록함" if ann["recorded"] else "") if c else "오르골 신곡 차트에 곡이 없음")
         if ann["leader"]:
             x = ann["leader"]
-            lines.append(f"누적 1위: 「{x['title']}」 · {x['artist']} — {ann['leaderWeeks']}주 연속, 기록함")
-        lines.append(f"신곡 차트 팀 수: {ann['newTeams']}팀")
+            lines.append(f"오르골 차트 1위: 「{x['title']}」 · {x['artist']} — {ann['leaderWeeks']}주 연속, 기록함")
+        lines.append(f"오르골 신곡 차트 팀 수: {ann['newTeams']}팀")
         lines.append("투고곡 소식: " + ("없음" if not ann["news"] else f"{len(ann['news'])}건 (자동 메일로 알림)"))
         lines += ["- " + n for n in ann["news"]]
     todo = listed(all_rows, new_rows, miles)

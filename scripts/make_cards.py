@@ -30,21 +30,22 @@ ROOT = Path(__file__).resolve().parent.parent
 CHART = ROOT / "site" / "data" / "chart.json"
 ANN = ROOT / "build" / "announce.json"
 OUT = ROOT / "site" / "cards"
-SLIDES = [("cover", "01-cover"), ("new", "02-new"), ("all", "03-all"), ("submit", "04-submit"), ("outro", "05-outro")]
+# 2026-12-19 운영자 결정: 표지(오르골 차트 1위) → 오르골 차트 TOP 5 → 오르골 신곡 차트 HOT 5 → 투고 안내 → 마지막 장.
+# 카드에서는 누적 차트를 '오르골 차트', 신곡 차트를 '오르골 신곡 차트'로 부른다
+SLIDES = [("cover", "01-cover"), ("all", "02-chart"), ("new", "03-new"), ("submit", "04-submit"), ("outro", "05-outro")]
 
 
 def caption(c: dict, ann: dict) -> str:
     pilot = " (시범)" if ann.get("pilot") else ""
     lines = [f"🎵 오르골 차트 {ann['name']}{pilot}", ""]
-    ch = ann.get("champion")
-    if ch:
-        lines.append(f"이번 주 신곡 1위 「{ch['title']}」 {ch['artist']}")
-    lines += [f"신곡 {r['rank']}위 「{r['title']}」 {r['artist']}" for r in c["new"] if r.get("rank") and r["rank"] > 1][:4]
     top = next((r for r in c["all"] if r.get("rank") == 1), None)
     if top:
-        lines += ["", f"누적 차트 1위 「{top['title']}」 {top['artist']}"]
+        lines.append(f"오르골 차트 1위 「{top['title']}」 {top['artist']}")
+    new1 = next((r for r in c["new"] if r.get("rank") == 1), None)
+    if new1:
+        lines.append(f"오르골 신곡 차트 1위 「{new1['title']}」 {new1['artist']}")
     lines += ["", "순위는 유튜브 누적 조회수 순 · 매일 한 번 갱신",
-              "전체 순위와 듣기 링크: orgelchart.com (프로필 링크)", "곡 투고: orgelchart.com/submit",
+              "오르골 차트 전체 순위와 듣기: orgelchart.com (프로필 링크)", "차트 진입을 원하시면 투고: orgelchart.com/submit",
               "", "#오르골차트 #AI음악 #AI노래 #수노 #SunoAI #신곡차트"]
     return "\n".join(lines) + "\n"
 
