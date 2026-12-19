@@ -52,7 +52,7 @@ function renderChart() {
   const weeks = Math.round(c.newDays / 7);
   $("#how").innerHTML = S.view === "new"
     ? `발매 ${weeks}주 안의 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 1곡씩 오릅니다. <a href="/about/">차트 안내</a>`
-    : `2026년 6월 23일 이후 나온 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 3곡까지 오릅니다. <a href="/about/">차트 안내</a>`;
+    : `2026년 1월 1일부터 나온 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 3곡까지 오릅니다. <a href="/about/">차트 안내</a>`;
   const notes = ["순위는 매일 한 번 바뀝니다. 매주 월요일 갱신 때 오르골 신곡 차트 1위가 그 주의 신곡 1위가 됩니다."];
   if (c.pilot) notes.push("2026년 12월까지는 시범 운영 기간입니다.");
   $("#note").innerHTML = notes.join(" ");

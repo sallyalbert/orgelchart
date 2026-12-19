@@ -7,7 +7,7 @@ const form = $("#subform"), errbox = $("#errbox");
 if (!form) return;
 form.noValidate = true;
 
-const CUTOFF = "2026-06-23";
+const CUTOFF = "2026-01-01";
 const MAX_BYTES = 7.9e6;     /* 네티파이 양식은 요청 전체가 8MB를 넘으면 받지 않아, 다른 칸 몫을 조금 남긴다 */
 const MIN_PX = 1000;
 const YT = /^https?:\/\/(www\.|m\.|music\.)?(youtube\.com|youtu\.be)\/\S+$/i;
@@ -85,7 +85,7 @@ form.addEventListener("submit", async e => {
   else if (!YT.test(v("#f-url"))) errs.push([$("#f-url"), "유튜브 링크는 https://www.youtube.com/… 또는 https://youtu.be/… 형식이어야 합니다."]);
   const d = v("#f-date");
   if (!d) errs.push([date, "발매일을 골라 주세요."]);
-  else if (d < CUTOFF) errs.push([date, "2026년 6월 23일 이후 처음 공개된 곡만 받습니다."]);
+  else if (d < CUTOFF) errs.push([date, "2026년 1월 1일부터 처음 공개된 곡만 받습니다."]);
   else if (d > today()) errs.push([date, "발매일이 오늘보다 뒤입니다. 공개된 뒤에 투고해 주세요."]);
   if (v("#f-suno") && !HTTP.test(v("#f-suno"))) errs.push([$("#f-suno"), "수노 곡 링크는 https:// 로 시작해야 합니다."]);
   if (v("#f-music") && !/^https:\/\/\S+$/i.test(v("#f-music"))) errs.push([$("#f-music"), "음원 주소는 https:// 로 시작해야 합니다."]);

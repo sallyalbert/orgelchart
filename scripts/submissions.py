@@ -19,7 +19,7 @@
 기준 (오르골차트_정리.md '12월 14일 결정')
   - 투고 양식의 확인 칸을 모두 체크(AI로 직접 만든 곡, 유료 플랜, 한국어로 부른 곡, 게재 동의)
   - 링크가 열리는 공개 영상. 라이브 방송이 아님
-  - 처음 공개가 2026-06-23 이후 (양식의 발매일과 유튜브 공개일 가운데 이른 날)
+  - 처음 공개가 2026-01-01부터 (양식의 발매일과 유튜브 공개일 가운데 이른 날)
   - 길이 1분 30초~12분
   - 제목으로 보아 커버·모음·티저·라이브·리믹스·강좌가 아님, 드라마 회차가 아님 (자동 수록과 같은 규칙)
   - 일본어 가나만 있는 제목(다른 언어 버전)이 아님
@@ -105,7 +105,7 @@ R_URL = "유튜브 영상 링크를 읽지 못했습니다. 곡 하나를 담은
 R_GONE = "영상을 찾을 수 없습니다. 지워졌거나 비공개일 수 있습니다."
 R_PRIVATE = "공개 영상이 아닙니다. 일부 공개·비공개 영상은 받지 않습니다."
 R_LIVE = "라이브 방송 영상입니다."
-R_DATE = "2026년 6월 23일 이전에 처음 공개된 곡입니다. 오르골 차트는 그 뒤에 나온 곡만 받습니다."
+R_DATE = "2026년 이전에 처음 공개된 곡입니다. 오르골 차트는 2026년 1월 1일부터 나온 곡만 받습니다."
 R_LEN = "영상 길이가 1분 30초~12분 밖입니다. 쇼츠·하이라이트·모음 영상은 받지 않습니다."
 R_TITLE = "제목으로 보아 곡 하나를 담은 오리지널 영상이 아닙니다(커버·모음·티저·라이브·리믹스·강좌 등)."
 R_DRAMA = "드라마 회차 영상으로 보입니다. 곡 하나를 담은 영상(MV·OST·리릭 비디오 등)으로 보내 주세요."
@@ -577,7 +577,7 @@ def selftest() -> int:
         "aaaaaaaaaa1": vid("새 노래 (Official MV)"),
         "aaaaaaaaaa2": vid("새 노래 커버"),
         "aaaaaaaaaa3": vid("새 노래 MV", sec="PT40S"),
-        "aaaaaaaaaa4": vid("새 노래 MV", day="2026-06-01T03:00:00Z"),
+        "aaaaaaaaaa4": vid("새 노래 MV", day="2025-12-01T03:00:00Z"),
         "aaaaaaaaaa5": vid("새 노래 MV", desc="그냥 노래"),
         "aaaaaaaaaa6": vid("新しい歌 MV"),
         "aaaaaaaaaa7": vid("도망친 개 EP.3"),
@@ -596,7 +596,7 @@ def selftest() -> int:
         "aaaaaaaaag3": vid("명단 팀 셋째 노래 MV", ch=KIM, title_ch="김잉유"),
     }
     subs = [sub(1, "https://youtu.be/aaaaaaaaaa1"), sub(2, "https://youtu.be/aaaaaaaaaa2"), sub(3, "https://youtu.be/aaaaaaaaaa3"),
-            sub(4, "https://youtu.be/aaaaaaaaaa4", release_date="2026-06-01"), sub(5, "https://youtu.be/aaaaaaaaaa5"),
+            sub(4, "https://youtu.be/aaaaaaaaaa4", release_date="2025-12-01"), sub(5, "https://youtu.be/aaaaaaaaaa5"),
             sub(6, "https://youtu.be/aaaaaaaaaa6"), sub(7, "https://youtu.be/aaaaaaaaaa7"), sub(8, "https://youtu.be/aaaaaaaaaa8"),
             sub(9, "https://youtu.be/aaaaaaaaaa9"), sub(10, "https://youtu.be/aaaaaaaaab1"), sub(11, "https://youtu.be/aaaaaaaaab2"),
             sub(12, "https://youtu.be/aaaaaaaaac1"), sub(13, "https://youtu.be/aaaaaaaaac2"), sub(14, "https://youtu.be/aaaaaaaaac3"),

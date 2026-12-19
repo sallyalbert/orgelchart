@@ -7,11 +7,11 @@
 찾는 곳
   1. 이미 차트에 있는 창작자 채널의 새 업로드 (채널마다 업로드 목록 1번, 할당량 1)
   2. data/search_terms.txt의 검색어로 지난 4주 안에 올라온 영상 (검색 1번에 검색 몫 1)
-     매달 첫 일요일에는 기간 없이 6/23 이후 전체를 검색한다(전에 손으로 하던 월간 점검 대신)
-  3. 새 창작자가 잡히면 그 채널의 6/23 이후 다른 곡도 조회수순으로 2곡까지 붙인다
+     매달 첫 일요일에는 기간 없이 2026년 이후 전체를 검색한다(전에 손으로 하던 월간 점검 대신)
+  3. 새 창작자가 잡히면 그 채널의 2026년 이후 다른 곡도 조회수순으로 2곡까지 붙인다
 
 거르는 기준 (오르골차트_정리.md '수록 기준'·'곡 찾는 방법')
-  - 2026-06-23 이후 공개, 기존 창작자 곡은 최근 8주 안에 공개된 것만
+  - 2026-01-01부터 공개, 기존 창작자 곡은 최근 8주 안에 공개된 것만
   - 이미 곡목록(data/songs.csv)에 있거나 data/skip.csv에 있는 영상·채널은 뺌
   - 제목으로 보아 커버·모음·메들리·반복재생·노래방·티저·쇼츠는 뺌. 1분 이하·12분 넘는 영상도 뺌
   - 한국어 곡만 (제목에 한글이 있거나 영상 언어가 한국어이거나, 영상 언어가 없고 설명란에 한글이 20자 이상).
@@ -31,7 +31,7 @@
   python3 scripts/find_new.py                    찾아서 메일 보내기 (YOUTUBE_API_KEY, RESEND_API_KEY)
   python3 scripts/find_new.py --dry-run          보내지 않고 build/candidates.md에만 쓰기
   python3 scripts/find_new.py --days 14          검색 기간(기본 28일)
-  python3 scripts/find_new.py --wide             6/23 이후 전체 검색(매달 첫 일요일에는 저절로)
+  python3 scripts/find_new.py --wide             2026년 이후 전체 검색(매달 첫 일요일에는 저절로)
   python3 scripts/find_new.py --explain <영상 주소나 ID> ...   그 곡이 왜 후보에 없는지 build/explain.md에 씀
 """
 
@@ -56,7 +56,7 @@ import songs as S  # noqa: E402
 
 API = "https://www.googleapis.com/youtube/v3/"
 KST = dt.timezone(dt.timedelta(hours=9))
-FIRST_DAY = dt.date(2026, 6, 23)          # 이 날 이후 처음 공개된 곡만
+FIRST_DAY = dt.date(2026, 1, 1)           # 이 날부터 처음 공개된 곡만 (2026-12-19: 6/23 → 1/1)
 KNOWN_DAYS = 28                           # 기존 창작자: 최근 4주 신곡
 PER_CHANNEL = 2                           # 채널마다 보여 줄 곡 수
 SEARCH_DAYS = 28                          # 검색 기간 기본값(4주). 늦게 5천 회를 넘는 곡도 잡으려고
@@ -229,7 +229,7 @@ def channel_link(ch: dict | None, cid: str) -> str:
 
 
 def channel_songs(cid: str, key: str, pages: int, today: dt.date, in_chart: set | None = None) -> list[dict]:
-    """채널의 6/23 이후 업로드를 조회수순으로. 노래가 아닐 수 있는 것에는 flags를 단다"""
+    """채널의 2026년 이후 업로드를 조회수순으로. 노래가 아닐 수 있는 것에는 flags를 단다"""
     ups, token = [], None
     for _ in range(pages):
         q = {"part": "contentDetails", "playlistId": "UU" + cid[2:], "maxResults": 50}
@@ -384,7 +384,7 @@ def find(key: str, today: dt.date, days: int, wide: bool = False) -> dict:
             out["unsure"].append(row)
     for k in out:
         out[k] = top_per_channel(sorted(out[k], key=lambda r: -r["views"]))
-    # 새 창작자: 그 채널의 6/23 이후 다른 곡(기준을 통과하는 것) 2곡까지
+    # 새 창작자: 그 채널의 2026년 이후 다른 곡(기준을 통과하는 것) 2곡까지
     shown = {r["id"] for k in out for r in out[k]}
     for cid in dict.fromkeys(r["channelId"] for r in out["new"] + out["unsure"]):
         others = [x for x in channel_songs(cid, key, OTHER_PAGES, today)
@@ -466,7 +466,7 @@ def compose(res: dict) -> dict:
                      "승인한 채널에 올라왔지만 누가 불렀는지 모르거나 드라마 회차일 수 있는 영상입니다. 넣을 것이 있으면 알려 주세요.\n"
                      + "\n".join(f"- {r['why']}: {r.get('channel') or r.get('creator', '')} · {r.get('raw', '')}"
                                   + (f"\n  https://www.youtube.com/watch?v={r['video']}" if r.get('video') else "") for r in review[:15]))
-    period = ("이번 달 첫 일요일이라 6/23 이후 전체를" if res.get("wide") else f"지난 {res['days']}일 동안 올라온 영상을")
+    period = ("이번 달 첫 일요일이라 2026년 이후 전체를" if res.get("wide") else f"지난 {res['days']}일 동안 올라온 영상을")
     secs = [
         ("새 창작자 후보 (AI 표시 있음)", "창작자 목록에 없는 채널입니다. 같은 채널의 다른 곡도 조회수순으로 2곡까지 붙였습니다. "
          "승인하면 이 채널의 곡이 기준에 따라 저절로 들어갑니다.\n", res["new"]),
@@ -546,7 +546,7 @@ def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
                                                           " ".join(sn.get("tags", []) or [])).lower() for w in t.split())]
             why.append("검색어 낱말이 모두 들어 있는 것: " + (", ".join(hit) if hit else "없음(검색에 잡히기 어려움)"))
         if d and d < FIRST_DAY:
-            why.append("6/23 이전 공개")
+            why.append("2026년 이전 공개")
         m = DROP_TITLE.search(title)
         if m:
             why.append(f"제목 제외어 '{m.group(0)}'")
@@ -573,7 +573,7 @@ def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
         lines.append("- AI 표시: " + (", ".join(signs) if signs else "제목·설명·태그·채널 소개에서 못 찾음"))
         lines.append("- 판단: " + " / ".join(why))
         out.append("\n".join(lines) + "\n")
-    # 같은 채널의 6/23 이후 곡: 운영자가 '조회수 상위 2곡 + 최근 4주 신곡 1곡'을 고를 수 있게 (숫자 없이 순서만)
+    # 같은 채널의 2026년 이후 곡: 운영자가 '조회수 상위 2곡 + 최근 4주 신곡 1곡'을 고를 수 있게 (숫자 없이 순서만)
     for cid in dict.fromkeys(v["snippet"]["channelId"] for v in info.values()):
         if cid in corp_ch:
             continue
@@ -584,7 +584,7 @@ def explain(key: str, today: dt.date, days: int, ids: list[str]) -> str:
             fl = x["flags"] + (["최근 4주"] if x["recent"] else [])
             body.append(f"- {x['day'].month}/{x['day'].day} 「{x['title']}」 {x['sec'] // 60}:{x['sec'] % 60:02d}"
                         f"{' · ' + ', '.join(fl) if fl else ''}\n  https://www.youtube.com/watch?v={x['id']}")
-        out.append(f"## {name}: 6/23 이후 업로드 {len(rows)}개 (조회수순)\n" + "\n".join(body) + "\n")
+        out.append(f"## {name}: 2026년 이후 업로드 {len(rows)}개 (조회수순)\n" + "\n".join(body) + "\n")
     return f"# 후보 누락 확인 ({today})\n\n" + "\n".join(out)
 
 
@@ -611,7 +611,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="메일을 보내지 않고 build/candidates.md에만 씀")
     ap.add_argument("--days", type=int, default=SEARCH_DAYS, help=f"검색 기간(일). 기본 {SEARCH_DAYS}")
-    ap.add_argument("--wide", action="store_true", help="6/23 이후 전체 검색 (매달 첫 일요일에는 저절로)")
+    ap.add_argument("--wide", action="store_true", help="2026년 이후 전체 검색 (매달 첫 일요일에는 저절로)")
     ap.add_argument("--explain", nargs="+", metavar="영상", help="이 영상들이 왜 후보에 없는지 확인 (메일 없음)")
     a = ap.parse_args(argv)
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
@@ -645,7 +645,7 @@ def main(argv=None) -> int:
     OUT_MD.parent.mkdir(parents=True, exist_ok=True)
     OUT_MD.write_text(f"제목: {msg['subject']}\n\n{msg['text']}", encoding="utf-8")
     # 공개 기록에는 개수만
-    print(("6/23 이후 전체 검색. " if wide else f"지난 {a.days}일 검색. ") + f"살펴본 영상 {res['looked']}개 (규칙으로 뺀 것 {res['dropped']}개) → 후보 {msg['count']}곡"
+    print(("2026년 이후 전체 검색. " if wide else f"지난 {a.days}일 검색. ") + f"살펴본 영상 {res['looked']}개 (규칙으로 뺀 것 {res['dropped']}개) → 후보 {msg['count']}곡"
           f" (새로 들어온 곡 {len(res.get('auto', {}).get('fresh', []))}, 새 창작자 {len(res['new'])}, 확인 필요 {len(res['unsure'])}),"
           f" 지켜볼 곡 {len(res['watch'])}곡. 할당량: 일반 {Quota.units}, 검색 {Quota.searches}.")
     if a.dry_run:
