@@ -37,7 +37,7 @@ const songRow = r => `<li class="r">${rkCell(r)}${disc(r, "mini")}<div class="in
 function renderChart() {
   const c = S.c;
   for (const b of document.querySelectorAll(".tab")) b.setAttribute("aria-selected", String(b.dataset.v === S.view));
-  $("#wk").innerHTML = `${S.view === "new" ? "신곡 차트" : "누적 차트"}${c.pilot ? " (시범)" : ""} · <span class="nw">${esc(when(c.asOf))} 기준</span>`;
+  $("#wk").innerHTML = `${S.view === "new" ? "오르골 신곡 차트" : "오르골 차트"}${c.pilot ? " (시범)" : ""} · <span class="nw">${esc(when(c.asOf))} 기준</span>`;
   const list = c[S.view] || [], h = list.find(r => r.rank != null);
   if (!list.length) {
     $("#hero").innerHTML = `<p class="empty">${S.view === "new" ? `지금은 발매 ${Math.round(c.newDays / 7)}주 이내 곡이 없습니다.` : "차트에 오른 곡이 없습니다."}</p>`;
@@ -53,7 +53,7 @@ function renderChart() {
   $("#how").innerHTML = S.view === "new"
     ? `발매 ${weeks}주 안의 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 1곡씩 오릅니다. <a href="/about/">차트 안내</a>`
     : `2026년 6월 23일 이후 나온 곡을 유튜브 조회수 순으로 놓았습니다. 창작자마다 3곡까지 오릅니다. <a href="/about/">차트 안내</a>`;
-  const notes = ["순위는 매일 한 번 바뀝니다. 매주 월요일 갱신 때 신곡 차트 1위가 그 주의 신곡 1위가 됩니다."];
+  const notes = ["순위는 매일 한 번 바뀝니다. 매주 월요일 갱신 때 오르골 신곡 차트 1위가 그 주의 신곡 1위가 됩니다."];
   if (c.pilot) notes.push("2026년 12월까지는 시범 운영 기간입니다.");
   $("#note").innerHTML = notes.join(" ");
 }

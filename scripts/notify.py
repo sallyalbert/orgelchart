@@ -102,15 +102,15 @@ def rank_text(n: dict) -> str:
     if k == "listed":
         parts = []
         if n.get("rankAll"):
-            parts.append(f"누적 차트 {n['rankAll']}위")
+            parts.append(f"오르골 차트 {n['rankAll']}위")
         if n.get("rankNew"):
-            parts.append(f"신곡 차트 {n['rankNew']}위")
+            parts.append(f"오르골 신곡 차트 {n['rankNew']}위")
         return " · ".join(parts)
     if k == "all10":
-        return f"누적 차트 {n['rank']}위"
+        return f"오르골 차트 {n['rank']}위"
     if k == "all1":
-        return "누적 차트 1위"
-    return f"{n['name']} 신곡 1위" + ("" if n.get("official") else " (시범 운영 기간)")
+        return "오르골 차트 1위"
+    return f"{n['name']} 오르골 신곡 차트 1위" + ("" if n.get("official") else " (시범 운영 기간)")
 
 
 ORDER = {"listed": 0, "all1": 1, "new1": 2, "all10": 3}
@@ -119,19 +119,19 @@ ORDER = {"listed": 0, "all1": 1, "new1": 2, "all10": 3}
 def _lead_rank(n: dict) -> tuple[str, str]:
     """(제목에 쓸 말, 첫 문장에 쓸 말)"""
     if n["kind"] == "all10":
-        return "누적 차트 10위 안에 진입했습니다", f"누적 차트 {n['rank']}위로 10위 안에 진입했습니다"
+        return "오르골 차트 10위 안에 진입했습니다", f"오르골 차트 {n['rank']}위로 10위 안에 진입했습니다"
     if n["kind"] == "all1":
-        return ("누적 차트 1위에 올랐습니다",) * 2
-    return (f"{n['name']} 신곡 1위에 올랐습니다",) * 2
+        return ("오르골 차트 1위에 올랐습니다",) * 2
+    return (f"{n['name']} 오르골 신곡 차트 1위에 올랐습니다",) * 2
 
 
 def _also(n: dict, after_listed: bool) -> str:
     """같은 날 소식이 겹칠 때 덧붙이는 문장"""
     if n["kind"] == "all10":
-        return f"누적 차트{'에는' if after_listed else '에서도'} {n['rank']}위로 10위 안에 진입했습니다."
+        return f"오르골 차트{'에는' if after_listed else '에서도'} {n['rank']}위로 10위 안에 진입했습니다."
     if n["kind"] == "all1":
-        return "누적 차트에는 1위로 진입했습니다." if after_listed else "누적 차트에서도 1위에 올랐습니다."
-    return f"{n['name']} 신곡 1위에도 올랐습니다."
+        return "오르골 차트에는 1위로 진입했습니다." if after_listed else "오르골 차트에서도 1위에 올랐습니다."
+    return f"{n['name']} 오르골 신곡 차트 1위에도 올랐습니다."
 
 
 BADGE_ATTACHED = "1위 배지 이미지를 붙여 보내 드립니다. 썸네일이나 앨범 소개에 자유롭게 쓰세요."
@@ -161,7 +161,7 @@ def compose(group: list[dict], cover: bool = False, badge_attached: bool = False
         subject = f"[오르골 차트] 차트에 진입했습니다: 「{title}」"
         lead = "투고해 주신 곡이 오르골 차트에 진입했습니다. 투고해 주셔서 고맙습니다."
         cheer = " ".join(_also(n, True) for n in rest) + " 축하드립니다!" if rest else ""
-        bullets = ["순위는 매일 한 번 바뀝니다. 처음 누적 차트 10위 안에 진입하거나 누적·신곡 차트 1위에 오르면 이메일로 알려 드리겠습니다."]
+        bullets = ["순위는 매일 한 번 바뀝니다. 처음 오르골 차트 10위 안에 진입하거나 오르골 차트·오르골 신곡 차트 1위에 오르면 이메일로 알려 드리겠습니다."]
         if badge:
             bullets.append(BADGE_ATTACHED if badge_attached else BADGE_BY_REPLY)
         if cover:
@@ -291,7 +291,7 @@ def write_miles(rows: list[dict]) -> None:
         w.writerows(rows)
 
 
-LABEL = {"listed": "수록 알림", "all10": "누적 10위 안 소식", "all1": "누적 1위 소식", "new1": "신곡 1위 소식"}
+LABEL = {"listed": "수록 알림", "all10": "오르골 차트 10위 안 소식", "all1": "오르골 차트 1위 소식", "new1": "오르골 신곡 차트 1위 소식"}
 
 
 def report(lines: list[str]) -> None:

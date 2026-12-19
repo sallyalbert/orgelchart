@@ -77,12 +77,12 @@ async function draw(champ) {
   }
   document.title = `${champ.name} 신곡 1위 배지 — 오르골 차트`;
   $("#bt").textContent = `${champ.name} 신곡 1위 배지`;
-  $("#bl").textContent = `「${champ.title}」 ${champ.artist}, 신곡 차트 1위를 축하합니다. 배지 이미지를 내려받아 썸네일이나 앨범 소개에 자유롭게 쓰세요.`;
+  $("#bl").textContent = `「${champ.title}」 ${champ.artist}, 오르골 신곡 차트 1위를 축하합니다. 배지 이미지를 내려받아 썸네일이나 앨범 소개에 자유롭게 쓰세요.`;
   const blob = await draw(champ);
   const url = URL.createObjectURL(blob);
   const file = `orgelchart-${champ.week}-new-no1.png`;
   const link = "https://orgelchart.com/";
-  const line = `🏆 오르골 차트 ${champ.name} 신곡 차트 1위 (AI 음악 차트) ${link}`;
+  const line = `🏆 오르골 신곡 차트 ${champ.name} 1위 (AI 음악 차트) ${link}`;
   $("#out").innerHTML = `<img src="${url}" width="400" height="400" alt="${esc(champ.name)} 오르골 차트 신곡 1위 배지: ${esc(champ.title)}, ${esc(champ.artist)}"><p class="acts"><a class="btn solid" href="${url}" download="${esc(file)}">배지 이미지 내려받기 (PNG)</a></p><p class="note">영상 설명란에 붙여 넣을 문구</p><p class="copyline" id="line">${esc(line)}</p><p class="acts"><button class="btn" id="copy" type="button">문구 복사</button><a class="btn" href="/">차트 보기</a></p>${others}`;
   $("#copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(line); toast("복사했습니다"); } catch (_) { toast("문구를 길게 눌러 복사해 주세요"); }
