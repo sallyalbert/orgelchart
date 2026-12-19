@@ -128,12 +128,12 @@ if (s === "cover") {
   const n1 = c.new.find(r => r.rank === 1);
   html = `<div class="card ink cover"><div class="brand"><span class="d">오르골 신곡 차트</span><span>${ann.pilot ? '<span class="pill">시범 운영</span>' : ""}</span></div><div class="wk d">${esc(ann.name)}</div><div class="rg">이번 주 신곡 1위 · 발매 ${Math.round(c.newDays / 7)}주 이내</div>${n1 ? hero(n1, "new") : `<div class="hero"><div class="ttl d">이번 주에는 신곡 차트에 오른 곡이 없습니다</div></div>`}${foot()}</div>`;
 } else if (s === "all") {
-  html = listCard(`오르골 차트 TOP <span class="n5">${TOP}</span>`, "6월 23일 이후 발매곡 · 유튜브 누적 조회수 순", topN(c.all));
+  html = listCard(`오르골 차트 TOP <span class="n5">${TOP}</span>`, "2026년부터 발매곡 · 유튜브 누적 조회수 순", topN(c.all));
 } else if (s === "new") {
   html = listCard(`오르골 신곡 차트 HOT <span class="n5">${TOP}</span>`, `발매 ${Math.round(c.newDays / 7)}주 이내 · 유튜브 누적 조회수 순`, topN(c.new));
 } else if (s === "submit") {
   const rule = "투고한 곡은 <b>조회수와 관계없이</b> 받고, 보내 주신 <b>커버로 소개</b>합니다.";
-  html = `<div class="card red sub"><h1 class="d">차트 진입을 원하시면<br>투고하세요.</h1><p class="lead">사람이 쓰고 AI가 부른<br>국내 노래를 보내 주세요.</p><ul class="chk"><li>2026년 6월 23일 이후 처음 공개된 곡</li><li>AI로 만들었다고 밝힌 오리지널 곡</li><li>유료 플랜으로 만든 곡</li><li>곡 하나를 담은 유튜브 영상</li></ul><div class="rule">${rule}</div><div class="url">orgelchart.com/submit</div></div>`;
+  html = `<div class="card red sub"><h1 class="d">차트 진입을 원하시면<br>투고하세요.</h1><p class="lead">사람이 쓰고 AI가 부른<br>국내 노래를 보내 주세요.</p><ul class="chk"><li>2026년 1월 1일부터 처음 공개된 곡</li><li>AI로 만들었다고 밝힌 오리지널 곡</li><li>유료 플랜으로 만든 곡</li><li>곡 하나를 담은 유튜브 영상</li></ul><div class="rule">${rule}</div><div class="url">orgelchart.com/submit</div></div>`;
 } else if (s === "outro") {
   html = `<div class="card red outro"><h1 class="d">오르골 차트<br>전체 순위와<br>듣기는</h1><div class="url">orgelchart.com</div><p>순위는 매일 한 번 갱신됩니다</p></div>`;
 }

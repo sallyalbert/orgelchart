@@ -2,9 +2,9 @@
 """자동 수록 (2026-12-09 결정): 승인한 창작자의 곡을 기준에 따라 저절로 모은다.
 
 운영자는 곡을 고르지 않고 창작자만 고른다(data/creators.csv의 status=y).
-승인한 창작자 채널의 6/23 이후 업로드 가운데 아래 기준을 통과한 곡이 매일 두 차트에 들어간다.
+승인한 창작자 채널의 2026년 이후 업로드 가운데 아래 기준을 통과한 곡이 매일 두 차트에 들어간다.
 
-  - 2026-06-23 이후 공개(한국 시간)
+  - 2026-01-01부터 공개(한국 시간, 2026-12-19에 6/23에서 바꿈)
   - 길이 1분 30초~12분 (하이라이트·쇼츠·상황극·연주 모음을 거름)
   - 제목으로 보아 커버·모음·티저·라이브·리믹스·쇼츠·예고·강좌가 아님 (find_new.py와 같은 규칙)
   - 한국어 곡: 제목에 한글이 있거나, 영상 언어가 한국어이거나, 영어 제목이면 설명란이 한국어(다른 언어 버전을 거름).
@@ -52,7 +52,7 @@ MIN_SEC, MAX_SEC = 90, 720
 NOT_SONG = re.compile(r"소개합니다|introducing|논란|축제|universe\s*film|concept\s*film|character\s*film|세계관|"
                       r"short\s*film|cinematic\s*short|888\s*hz|\d+\s*hz|좀비\s*활극|ファンメイド|팬\s*메이드|공지|대회|정해\s*주세요|"
                       r"이벤트|안내\s*영상|구독자\s*\d|감사\s*인사|q\s*&\s*a|라이브\s*방송", re.I)
-PAGES = 12                      # 채널마다 업로드 목록을 50개씩 몇 쪽까지(6/23 이전이 나오면 멈춤)
+PAGES = 12                      # 채널마다 업로드 목록을 50개씩 몇 쪽까지(2026년 이전이 나오면 멈춤)
 
 
 # ---------------------------------------------------------------- 읽기
@@ -263,7 +263,7 @@ def collect(key: str, today: dt.date) -> dict:
             if vid in skip["video"]:
                 why = "제외 목록"
             elif not d or d < F.FIRST_DAY:
-                why = "6/23 이전"
+                why = "2026년 이전"
             elif sn.get("liveBroadcastContent", "none") != "none":
                 why = "라이브 방송"
             elif not MIN_SEC <= sec <= MAX_SEC:
@@ -354,7 +354,7 @@ def collect(key: str, today: dt.date) -> dict:
 
 
 def top_songs(key: str) -> dict:
-    """창작자 목록의 모든 행(승인 여부·제외 목록과 상관없이)마다 6/23 이후 대표곡(조회수가 가장 많은 곡)을 찾는다.
+    """창작자 목록의 모든 행(승인 여부·제외 목록과 상관없이)마다 2026년 이후 대표곡(조회수가 가장 많은 곡)을 찾는다.
     운영자 시트에 보여 주려는 것이며 차트에는 쓰지 않는다. 결과는 build/top.json에만 쓴다(하루 뒤 지워지는 파일)."""
     creators = load_creators()
     titles = load_titles()
