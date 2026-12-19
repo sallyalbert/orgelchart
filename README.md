@@ -21,7 +21,7 @@
 | `site/` | 공개 사이트. `/` 차트(신곡·누적), `/about/` 차트 안내, `/submit/` 투고 양식(네티파이 양식), `/review/` 운영자 승인·거절(승인 요청 메일의 버튼으로만 엶, 네티파이 양식 `review`), `/privacy/` 개인정보처리방침, `/badge/?w=주` 신곡 1위 배지(메뉴에 없음), `/cards/` 인스타그램 카드(메뉴에 없음) |
 | `site/data/chart.json` | 화면이 읽는 차트. **저장소에 없다**(.gitignore). Actions가 매일 만들어 배포만 한다 |
 | `site/data/site.json` | 연락처 이메일, 인스타그램 주소 |
-| `site/cards/<주>/` | 월요일 발표 카드 5장과 게시 문안(조회수 숫자 없음). 최근 8주만 남김 |
+| `site/cards/<주>/` | 월요일 발표 카드 5장(표지: 오르골 차트 1위 → 오르골 차트 TOP 5 → 오르골 신곡 차트 HOT 5 → 투고 안내 → 마지막 장, 2026-12-19)과 게시 문안(조회수 숫자 없음). 최근 8주만 남김 |
 | `site/covers/`, `site/data/covers.json` | 투고 때 사용 동의하고 받은 커버만 |
 | `scripts/fetch_views.py` | YouTube API로 누적 조회수 받기 → `build/views.json`(저장소에 없음) |
 | `scripts/build_charts.py` | 차트 만들기 → `site/data/chart.json`. 월요일 오전 10시 뒤면 그 전주 신곡 1위 발표. 첫 화면(`site/index.html`) 표시 사이에 누적 차트 목록(순위·곡명·아티스트, 숫자 없음)을 글자로 써 넣는다(검색 로봇용, 배포본에만. 2026-12-18) |

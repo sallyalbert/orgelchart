@@ -8,8 +8,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=block" rel="stylesheet">
 <style>
 /* 인스타그램 카드 뉴스(1080×1350). scripts/make_cards.py가 이 페이지를 열어 그림으로 저장한다.
-   주소: card.html?s=<cover|new|all|submit|outro>. 데이터는 site/data/chart.json과 build/announce.json.
-   조회수 숫자는 넣지 않는다(YouTube API 정책: 받은 숫자를 30일 넘게 남기지 않음) */
+   주소: card.html?s=<cover|all|new|submit|outro>. 데이터는 site/data/chart.json과 build/announce.json.
+   조회수 숫자는 넣지 않는다(YouTube API 정책: 받은 숫자를 30일 넘게 남기지 않음)
+   2026-12-19 운영자 결정: 카드에서는 누적 차트를 '오르골 차트', 신곡 차트를 '오르골 신곡 차트'로 부르고,
+   순서는 표지(오르골 차트 1위) → 오르골 차트 TOP 5 → 오르골 신곡 차트 HOT 5 → 투고 안내 → 마지막 장. 목록은 5곡씩 */
 :root{--red:#a8142d;--deep:#7e0f22;--sun:#e9b949;--cream:#f6dc9a;--ink:#151211;--mut:#6b625c;--line:#e8e1da;--blue:#1f5fd6}
 *{box-sizing:border-box;margin:0}
 html,body{width:1080px;overflow:hidden}
@@ -57,6 +59,16 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .sc{text-align:right;white-space:nowrap}
 .sc span{font-size:24px;font-weight:700;color:var(--mut)}
 .list .foot{color:var(--mut)}
+/* 5곡 목록: 줄을 높이고 글자·커버를 키운다 (2026-12-19) */
+.list.big .row{grid-template-columns:120px min(132px,calc(var(--rh) - 36px)) minmax(0,1fr) auto;gap:28px}
+.list.big .rk .n{font-size:84px}
+.list.big .row svg,.list.big .row .cov{width:min(132px,calc(var(--rh) - 36px));height:min(132px,calc(var(--rh) - 36px))}
+.list.big .tx b{font-size:46px}
+.list.big .tx span{font-size:32px;margin-top:6px}
+.list.big .sc span{font-size:28px}
+.list.big .chg{font-size:26px;margin-top:8px}
+.list.big .new{font-size:22px;padding:2px 10px}
+.list.big .exk{font-size:24px}
 /* 마지막 장 */
 .outro{padding:0 96px;display:flex;flex-direction:column;justify-content:center}
 .outro h1{font-size:104px;line-height:1.1}
@@ -64,7 +76,7 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .outro .url{margin-top:64px;align-self:flex-start;background:#fff;color:var(--red);border-radius:22px;padding:24px 40px;font-size:54px;font-weight:900}
 /* 투고 */
 .sub{padding:0 96px;display:flex;flex-direction:column;justify-content:center}
-.sub h1{font-size:96px;line-height:1.1}
+.sub h1{font-size:84px;line-height:1.12}
 .sub .lead{font-size:40px;line-height:1.5;font-weight:700;color:var(--cream);margin-top:28px}
 .chk{list-style:none;padding:0;margin-top:44px;display:grid;gap:18px}
 .chk li{font-size:38px;font-weight:700;padding-left:58px;position:relative}
@@ -89,25 +101,26 @@ const exShort = k => k === "op" ? "운영자<br>참여" : k === "corp" ? "기업
 const row = r => `<li class="row"><div class="rk">${r.rank == null ? (r.kind ? `<span class="exk ${r.kind}">${exShort(r.kind)}</span>` : '<span class="n d">–</span>') : `<span class="n d">${r.rank}</span>`}${r.isNew ? '<span class="chg new">NEW</span>' : ""}</div>${disc(r, "")}<div class="tx"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span></div><div class="sc"><span>${md(r.released)} 발매</span></div></li>`;
 const foot = () => `<div class="foot"><span>orgelchart.com</span><span>매주 월요일 발표</span></div>`;
 const listCard = (title, sub, rows) => {
-  const rh = Math.min(100, Math.floor(930 / Math.max(rows.length, 1)));
-  return `<div class="card list"><div class="head"><div class="k">오르골 차트 · ${esc(ann.name)}${pilot}</div><h1 class="d">${title}</h1><div class="hsub">${sub}</div></div><ol class="rows" style="--rh:${rh}px">${rows.map(row).join("")}</ol>${foot()}</div>`;
+  const big = rows.length <= 7;
+  const rh = big ? Math.min(186, Math.floor(930 / Math.max(rows.length, 1))) : Math.min(100, Math.floor(930 / Math.max(rows.length, 1)));
+  return `<div class="card list${big ? " big" : ""}"><div class="head"><div class="k">오르골 차트 · ${esc(ann.name)}${pilot}</div><h1 class="d">${title}</h1><div class="hsub">${sub}</div></div><ol class="rows" style="--rh:${rh}px">${rows.map(row).join("")}</ol>${foot()}</div>`;
 };
-/* 순위 없는 곡(운영자 참여·기업 홍보곡)은 10위 안 곡 사이에 있을 때만 끼운다 */
-const top10 = list => { const out = []; let last = 0; for (const r of list) { if (r.rank != null) { last = r.rank; if (r.rank <= 10) out.push(r); } else if (last < 10) out.push(r); } return out; };
-const ch = ann.champion;
+/* 카드 목록은 5곡 (2026-12-19). 순위 없는 곡(운영자 참여·기업 홍보곡)은 5위 안 곡 사이에 있을 때만 끼운다 */
+const TOP = 5;
+const topN = list => { const out = []; let last = 0; for (const r of list) { if (r.rank != null) { last = r.rank; if (r.rank <= TOP) out.push(r); } else if (last < TOP) out.push(r); } return out; };
 let html = "";
 if (s === "cover") {
-  const top = ch && c.new.find(r => r.id === ch.id) || ch;
-  html = `<div class="card red cover"><div class="brand"><span class="d">오르골 차트</span><span>${ann.pilot ? '<span class="pill">시범 운영</span>' : ""}</span></div><div class="wk d">${esc(ann.name)}</div><div class="rg">이번 주 신곡 1위 · AI 음악 차트</div>${top ? `<div class="hero"><div class="no d">1</div><div class="box">${disc(top, "")}</div><div class="ttl d">${esc(top.title)}</div><div class="art">${esc(top.artist)}</div></div>` : ""}${foot()}</div>`;
-} else if (s === "new") {
-  html = listCard("신곡 차트", `발매 ${Math.round(c.newDays / 7)}주 이내 · 유튜브 누적 조회수 순`, top10(c.new));
+  const top = c.all.find(r => r.rank === 1);
+  html = `<div class="card red cover"><div class="brand"><span class="d">오르골 차트</span><span>${ann.pilot ? '<span class="pill">시범 운영</span>' : ""}</span></div><div class="wk d">${esc(ann.name)}</div><div class="rg">이번 주 오르골 차트 1위 · AI 음악 차트</div>${top ? `<div class="hero"><div class="no d">1</div><div class="box">${disc(top, "")}</div><div class="ttl d">${esc(top.title)}</div><div class="art">${esc(top.artist)}</div></div>` : ""}${foot()}</div>`;
 } else if (s === "all") {
-  html = listCard("누적 차트 1–10위", "6월 23일 이후 발매곡 · 유튜브 누적 조회수 순", top10(c.all));
+  html = listCard(`오르골 차트 TOP ${TOP}`, "6월 23일 이후 발매곡 · 유튜브 누적 조회수 순", topN(c.all));
+} else if (s === "new") {
+  html = listCard(`오르골 신곡 차트 HOT ${TOP}`, `발매 ${Math.round(c.newDays / 7)}주 이내 · 유튜브 누적 조회수 순`, topN(c.new));
 } else if (s === "submit") {
   const rule = "투고한 곡은 <b>조회수와 관계없이</b> 받고, 보내 주신 <b>커버로 소개</b>합니다.";
-  html = `<div class="card red sub"><h1 class="d">곡을 투고해 주세요</h1><p class="lead">사람이 쓰고 AI가 부른<br>국내 노래를 보내 주세요.</p><ul class="chk"><li>2026년 6월 23일 이후 처음 공개된 곡</li><li>AI로 만들었다고 밝힌 오리지널 곡</li><li>유료 플랜으로 만든 곡</li><li>곡 하나를 담은 유튜브 영상</li></ul><div class="rule">${rule}</div><div class="url">orgelchart.com/submit</div></div>`;
+  html = `<div class="card red sub"><h1 class="d">차트 진입을 원하시면<br>투고하세요.</h1><p class="lead">사람이 쓰고 AI가 부른<br>국내 노래를 보내 주세요.</p><ul class="chk"><li>2026년 6월 23일 이후 처음 공개된 곡</li><li>AI로 만들었다고 밝힌 오리지널 곡</li><li>유료 플랜으로 만든 곡</li><li>곡 하나를 담은 유튜브 영상</li></ul><div class="rule">${rule}</div><div class="url">orgelchart.com/submit</div></div>`;
 } else if (s === "outro") {
-  html = `<div class="card red outro"><h1 class="d">전체 순위와 듣기는</h1><div class="url">orgelchart.com</div><p>순위는 매일 한 번 갱신됩니다</p></div>`;
+  html = `<div class="card red outro"><h1 class="d">오르골 차트<br>전체 순위와<br>듣기는</h1><div class="url">orgelchart.com</div><p>순위는 매일 한 번 갱신됩니다</p></div>`;
 }
 document.getElementById("root").innerHTML = html;
 await document.fonts.ready;
