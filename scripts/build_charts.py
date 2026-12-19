@@ -350,6 +350,8 @@ def main(argv=None) -> int:
         "new": [public(r) for r in new_rows],
         "all": [public(r) for r in all_rows],
         "champions": sorted(champs, key=lambda c: c["week"], reverse=True),
+        # 주마다 오르골 차트(누적) 1위 — 배지 화면(/badge/?k=all)용, 곡명·창작자만 (2026-12-19)
+        "leaders": sorted(leaders, key=lambda c: c["week"], reverse=True),
         "lastAnnounce": None,
     }
     if ann:

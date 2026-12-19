@@ -8,10 +8,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=block" rel="stylesheet">
 <style>
 /* 인스타그램 카드 뉴스(1080×1350). scripts/make_cards.py가 이 페이지를 열어 그림으로 저장한다.
-   주소: card.html?s=<cover|all|new|submit|outro>. 데이터는 site/data/chart.json과 build/announce.json.
+   주소: card.html?s=<cover|all|new1|new|submit|outro>. 데이터는 site/data/chart.json과 build/announce.json.
    조회수 숫자는 넣지 않는다(YouTube API 정책: 받은 숫자를 30일 넘게 남기지 않음)
    2026-12-19 운영자 결정: 카드에서는 누적 차트를 '오르골 차트', 신곡 차트를 '오르골 신곡 차트'로 부르고,
-   순서는 표지(오르골 차트 1위) → 오르골 차트 TOP 5 → 오르골 신곡 차트 HOT 5 → 투고 안내 → 마지막 장. 목록은 5곡씩 */
+   순서는 표지(오르골 차트 1위, 아래에 이번 주 신곡 1위 한 줄) → 오르골 차트 TOP 5 → 이번 주 신곡 1위(먹색 한 장)
+   → 오르골 신곡 차트 HOT 5 → 투고 안내 → 마지막 장. 목록은 5곡씩.
+   색: 오르골 차트는 빨강, 오르골 신곡 차트 1위는 먹색 (1위 배지와 같은 구분) */
 :root{--red:#a8142d;--deep:#7e0f22;--sun:#e9b949;--cream:#f6dc9a;--ink:#151211;--mut:#6b625c;--line:#e8e1da;--blue:#1f5fd6}
 *{box-sizing:border-box;margin:0}
 html,body{width:1080px;overflow:hidden}
@@ -19,6 +21,7 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .card{width:1080px;height:1350px;position:relative;overflow:hidden}
 .d{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:400;letter-spacing:-.01em}
 .red{background:var(--red);color:#fff}
+.ink{background:#1d1917;color:#fff}
 .brand{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:30px}
 .brand .d{font-size:52px}
 .foot{position:absolute;left:72px;right:72px;bottom:56px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:28px}
@@ -33,6 +36,12 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .cover .box .cov{border-radius:24px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
 .cover .ttl{grid-column:1/-1;font-size:74px;line-height:1.08;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cover .art{grid-column:1/-1;font-size:40px;font-weight:700;color:var(--cream);margin-top:-8px}
+.cover .ttl.one{-webkit-line-clamp:1}
+/* 표지 아래 '이번 주 신곡 1위' 한 줄 (2026-12-19) */
+.cover .also{position:absolute;left:72px;right:72px;bottom:128px;display:flex;align-items:center;gap:20px;background:rgba(0,0,0,.22);border-radius:18px;padding:18px 24px;font-size:32px;font-weight:700;min-width:0}
+.cover .also .lab{flex:none;background:var(--sun);color:var(--red);border-radius:10px;padding:4px 14px;font-size:26px;font-weight:900}
+.cover .also .t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cover .also .t span{color:var(--cream);margin-left:12px}
 /* 목록 */
 .list{padding:0}
 .list .head{background:var(--red);color:#fff;padding:56px 72px 40px}
@@ -110,8 +119,12 @@ const TOP = 5;
 const topN = list => { const out = []; let last = 0; for (const r of list) { if (r.rank != null) { last = r.rank; if (r.rank <= TOP) out.push(r); } else if (last < TOP) out.push(r); } return out; };
 let html = "";
 if (s === "cover") {
-  const top = c.all.find(r => r.rank === 1);
-  html = `<div class="card red cover"><div class="brand"><span class="d">오르골 차트</span><span>${ann.pilot ? '<span class="pill">시범 운영</span>' : ""}</span></div><div class="wk d">${esc(ann.name)}</div><div class="rg">이번 주 오르골 차트 1위 · AI 음악 차트</div>${top ? `<div class="hero"><div class="no d">1</div><div class="box">${disc(top, "")}</div><div class="ttl d">${esc(top.title)}</div><div class="art">${esc(top.artist)}</div></div>` : ""}${foot()}</div>`;
+  const top = c.all.find(r => r.rank === 1), n1 = c.new.find(r => r.rank === 1);
+  const also = n1 ? `<div class="also"><span class="lab">이번 주 신곡 1위</span><span class="t">「${esc(n1.title)}」<span>${esc(n1.artist)}</span></span></div>` : "";
+  html = `<div class="card red cover"><div class="brand"><span class="d">오르골 차트</span><span>${ann.pilot ? '<span class="pill">시범 운영</span>' : ""}</span></div><div class="wk d">${esc(ann.name)}</div><div class="rg">이번 주 오르골 차트 1위 · AI 음악 차트</div>${top ? `<div class="hero"><div class="no d">1</div><div class="box">${disc(top, "")}</div><div class="ttl d${n1 ? " one" : ""}">${esc(top.title)}</div><div class="art">${esc(top.artist)}</div></div>` : ""}${also}${foot()}</div>`;
+} else if (s === "new1") {
+  const n1 = c.new.find(r => r.rank === 1);
+  html = `<div class="card ink cover"><div class="brand"><span class="d">오르골 신곡 차트</span><span>${ann.pilot ? '<span class="pill">시범 운영</span>' : ""}</span></div><div class="wk d">${esc(ann.name)}</div><div class="rg">이번 주 신곡 1위 · 발매 ${Math.round(c.newDays / 7)}주 이내</div>${n1 ? `<div class="hero"><div class="no d">1</div><div class="box">${disc(n1, "")}</div><div class="ttl d">${esc(n1.title)}</div><div class="art">${esc(n1.artist)}</div></div>` : `<div class="hero"><div class="ttl d">이번 주에는 신곡 차트에 오른 곡이 없습니다</div></div>`}${foot()}</div>`;
 } else if (s === "all") {
   html = listCard(`오르골 차트 TOP ${TOP}`, "6월 23일 이후 발매곡 · 유튜브 누적 조회수 순", topN(c.all));
 } else if (s === "new") {
