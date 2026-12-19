@@ -40,6 +40,7 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .cover .art{grid-column:1/-1;font-size:40px;font-weight:700;color:var(--cream);margin-top:-8px}
 .cover .box{display:grid;justify-items:end}
 .cover .bdg{width:330px;height:330px;display:block;filter:drop-shadow(0 12px 26px rgba(0,0,0,.35))}
+.cover .hero.hb .ttl{margin-top:36px}   /* 배지가 있으면 배지·그림과 곡명 사이만 넓힌다 (12/19) */
 /* 목록 */
 .list{padding:0}
 .list .head{background:var(--red);color:#fff;padding:56px 72px 40px}
@@ -106,7 +107,7 @@ const ann = await (await fetch("/build/announce.json", {cache: "no-cache"})).jso
 setCovers(await fetch("/site/data/covers.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : {}).catch(() => ({})), "/site/covers/");
 const CB = await fetch("/build/card_badges.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : {}).catch(() => ({}));
 /* 1위 칸: 왼쪽은 정식 주면 1위 배지, 시범 주면 큰 숫자 '1'. 오른쪽은 오르골 그림 또는 투고 커버 */
-const hero = (r, kind) => `<div class="hero">${CB[kind] ? `<img class="bdg" src="${esc(CB[kind])}" alt="">` : '<div class="no d">1</div>'}<div class="box">${disc(r, "")}</div><div class="ttl d">${esc(r.title)}</div><div class="art">${esc(r.artist)}</div></div>`;
+const hero = (r, kind) => `<div class="hero${CB[kind] ? " hb" : ""}">${CB[kind] ? `<img class="bdg" src="${esc(CB[kind])}" alt="">` : '<div class="no d">1</div>'}<div class="box">${disc(r, "")}</div><div class="ttl d">${esc(r.title)}</div><div class="art">${esc(r.artist)}</div></div>`;
 const pilot = ann.pilot ? " (시범)" : "";
 const exShort = k => k === "op" ? "운영자<br>참여" : k === "corp" ? "기업<br>홍보곡" : "";
 const row = r => `<li class="row"><div class="rk">${r.rank == null ? (r.kind ? `<span class="exk ${r.kind}">${exShort(r.kind)}</span>` : '<span class="n d">–</span>') : `<span class="n d">${r.rank}</span>`}${r.isNew ? '<span class="chg new">NEW</span>' : ""}</div>${disc(r, "")}<div class="tx"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span></div><div class="sc"><span>${md(r.released)} 발매</span></div></li>`;
