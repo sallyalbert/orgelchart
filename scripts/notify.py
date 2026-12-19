@@ -138,11 +138,18 @@ BADGE_ATTACHED = "1위 배지 이미지를 붙여 보내 드립니다. 썸네일
 BADGE_BY_REPLY = "이 메일에 답장을 주시면 1위 배지 이미지를 보내 드리겠습니다."
 
 
-def badge_file(group: list[dict]) -> Path | None:
-    """정식 운영 신곡 1위 소식이면 make_cards.py가 만든 배지 PNG"""
-    n = next((n for n in group if n["kind"] == "new1" and n.get("official")), None)
-    f = ROOT / "build" / f"badge-{n['week']}.png" if n else None
-    return f if f and f.exists() and f.stat().st_size > 1000 else None
+BADGE_KINDS = {"new1": "badge-{week}.png", "all1": "badge-all-{week}.png"}   # 2026-12-19: 두 차트 1위 모두 배지
+
+
+def badge_file(group: list[dict]) -> list[Path]:
+    """정식 운영 1위 소식(오르골 신곡 차트 1위 new1, 처음 오르골 차트 1위 all1)이면 make_cards.py가 만든 배지 PNG들"""
+    out = []
+    for n in group:
+        if n["kind"] in BADGE_KINDS and n.get("official"):
+            f = ROOT / "build" / BADGE_KINDS[n["kind"]].format(week=n["week"])
+            if f.exists() and f.stat().st_size > 1000:
+                out.append(f)
+    return out
 
 
 def compose(group: list[dict], cover: bool = False, badge_attached: bool = False) -> dict:
@@ -151,7 +158,7 @@ def compose(group: list[dict], cover: bool = False, badge_attached: bool = False
     top, rest = group[0], group[1:]
     title, artist = top["title"], top["artist"]
     hi = f"안녕하세요, {artist}님. 오르골 차트입니다."
-    badge = any(n["kind"] == "new1" and n.get("official") for n in group)
+    badge = any(n["kind"] in BADGE_KINDS and n.get("official") for n in group)
 
     if top["kind"] == "listed":
         rows = [("곡명", title, None), ("아티스트", artist, None)]
@@ -254,12 +261,18 @@ def submitters(token: str, site: str) -> dict[str, str]:
 
 # ---------------------------------------------------------------- 보내기
 
-def send(key: str, to: str, msg: dict, idem: str, attach: Path | None = None) -> None:
+def badge_name(f: Path) -> str:
+    """build/badge-<주>.png → orgelchart-<주>-new-no1.png, build/badge-all-<주>.png → orgelchart-<주>-all-no1.png"""
+    st = f.stem.removeprefix("badge-")
+    return f"orgelchart-{st.removeprefix('all-')}-all-no1.png" if st.startswith("all-") else f"orgelchart-{st}-new-no1.png"
+
+
+def send(key: str, to: str, msg: dict, idem: str, attach: list[Path] | None = None) -> None:
     payload = {"from": FROM, "to": [to], "reply_to": REPLY_TO, "subject": msg["subject"],
                "text": msg["text"], "html": msg["html"]}
     if attach:
-        payload["attachments"] = [{"filename": f"orgelchart-{attach.stem.removeprefix('badge-')}-new-no1.png",
-                                   "content": base64.b64encode(attach.read_bytes()).decode("ascii")}]
+        payload["attachments"] = [{"filename": badge_name(f), "content": base64.b64encode(f.read_bytes()).decode("ascii")}
+                                  for f in attach]
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request("https://api.resend.com/emails", data=body, method="POST", headers={
         "Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": UA,

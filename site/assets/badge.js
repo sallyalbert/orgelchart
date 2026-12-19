@@ -1,6 +1,9 @@
-/* 오르골 차트: 신곡 1위 배지 만들기 (/badge/?w=주 월요일)
+/* 오르골 차트: 1위 배지 만들기 (/badge/?w=주 월요일&k=new|all)
    메뉴에 없는 페이지. 1위 축하 이메일에 이 주소를 넣거나, 여기서 받은 PNG를 붙여 보낸다.
-   역대 신곡 1위는 data/chart.json의 champions(곡명·창작자만, 조회수 없음)에서 읽는다. */
+   k=new(기본): 오르골 신곡 차트 1위 — data/chart.json의 champions
+   k=all: 오르골 차트 1위 — data/chart.json의 leaders (2026-12-19 결정: 두 차트 1위 모두 매주 배지. 요청하면 보냄)
+   plain=1: 곡명·창작자를 뺀 배지(인스타그램 카드의 1위 칸용. 카드에는 곡명이 크게 따로 있음)
+   곡명·창작자만 쓰고 조회수는 없다. */
 (() => {
 const {esc, getJSON, toast} = window.Orgel;
 const $ = s => document.querySelector(s);
@@ -34,14 +37,22 @@ function fitText(ctx, text, weight, family, size, maxW) {
   return text;
 }
 
-async function draw(champ) {
+/* 두 배지는 같은 짜임(위 한 줄 차트 이름 + 가운데 '1위' + 아래 주 이름)에 색으로 구분한다 (2026-12-19)
+   all: 빨강 바탕 '오르골 차트' / new: 먹색 바탕 '오르골 신곡 차트' (글자가 길어 조금 작게) */
+const KIND = {
+  all: {bg: "#a8142d", lines: [["오르골 차트", 132, 540, 262]], label: "오르골 차트 1위"},
+  new: {bg: "#1d1917", lines: [["오르골 신곡 차트", 96, 560, 250]], label: "오르골 신곡 차트 1위"},
+};
+
+async function draw(champ, kind, plain = false) {
+  const K = KIND[kind];
   const SANS = "'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
   const DISPLAY = "'Black Han Sans', 'Noto Sans KR', sans-serif";
-  const sub = "신곡 차트 · " + champ.name;
-  const text = "오르골 차트" + sub + champ.title + champ.artist;
+  const sub = champ.name;
+  const text = sub + champ.title + champ.artist;
   try {
     await Promise.all([
-      document.fonts.load(`400 150px 'Black Han Sans'`, "오르골 차트1위"),
+      document.fonts.load(`400 150px 'Black Han Sans'`, "오르골 신곡 차트1위"),
       document.fonts.load(`700 40px 'Noto Sans KR'`, text),
     ]);
   } catch (_) {}
@@ -50,15 +61,21 @@ async function draw(champ) {
   const x = cv.getContext("2d");
   const C = SIZE / 2;
   x.fillStyle = "#e9b949"; x.beginPath(); x.arc(C, C, 392, 0, Math.PI * 2); x.fill();
-  x.fillStyle = "#a8142d"; x.beginPath(); x.arc(C, C, 362, 0, Math.PI * 2); x.fill();
+  x.fillStyle = K.bg; x.beginPath(); x.arc(C, C, 362, 0, Math.PI * 2); x.fill();
   x.strokeStyle = "#e9b949"; x.lineWidth = 3; x.setLineDash([2, 10]); x.beginPath(); x.arc(C, C, 350, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
-  /* '오르골 차트'와 '1위'를 원 안에서 최대한 크게, 주 이름과 곡 정보는 작게 (12/1 결정) */
+  /* 차트 이름과 '1위'를 원 안에서 크게, 주 이름과 곡 정보는 작게 (12/1 결정) */
   x.textAlign = "center"; x.textBaseline = "alphabetic";
-  x.fillStyle = "#fff"; x.font = `400 ${fitSize(x, "오르골 차트", DISPLAY, 132, 540)}px ${DISPLAY}`; x.fillText("오르골 차트", C, 262);
+  for (const [t, size, maxW, y] of K.lines) {
+    x.fillStyle = "#fff"; x.font = `400 ${fitSize(x, t, DISPLAY, size, maxW)}px ${DISPLAY}`; x.fillText(t, C, y);
+  }
   x.fillStyle = "#e9b949"; x.font = `400 ${fitSize(x, "1위", DISPLAY, 300, 600)}px ${DISPLAY}`; x.fillText("1위", C, 540);
-  x.fillStyle = "#f6dc9a"; x.font = `700 26px ${SANS}`; x.fillText(sub, C, 598);
-  x.fillStyle = "#fff"; x.fillText(fitText(x, champ.title, 700, SANS, 30, 470), C, 644);
-  x.fillStyle = "#f6dc9a"; x.fillText(fitText(x, champ.artist, 700, SANS, 22, 360), C, 680);
+  if (plain) {   // 카드용: 주 이름만 조금 크게
+    x.fillStyle = "#f6dc9a"; x.font = `700 36px ${SANS}`; x.fillText(sub, C, 630);
+  } else {
+    x.fillStyle = "#f6dc9a"; x.font = `700 26px ${SANS}`; x.fillText(sub, C, 598);
+    x.fillStyle = "#fff"; x.fillText(fitText(x, champ.title, 700, SANS, 30, 470), C, 644);
+    x.fillStyle = "#f6dc9a"; x.fillText(fitText(x, champ.artist, 700, SANS, 22, 360), C, 680);
+  }
   return new Promise(res => cv.toBlob(res, "image/png"));
 }
 
@@ -66,24 +83,28 @@ async function draw(champ) {
   const params = new URLSearchParams(location.search);
   let c;
   try { c = await getJSON("/data/chart.json"); } catch (_) { $("#bl").textContent = "차트 정보를 불러오지 못했습니다."; return; }
-  const champs = c.champions || [];
-  const others = champs.length ? `<h3 style="margin-top:40px">역대 신곡 1위 배지</h3><ol class="hallist">${champs.map(x => `<li><span><b>${esc(x.name)}</b> ${esc(x.title)} · ${esc(x.artist)}</span><a class="btn" href="/badge/?w=${esc(x.week)}">배지 보기</a></li>`).join("")}</ol>` : "";
-  const w = params.get("w") || (champs[0] && champs[0].week);
-  const champ = champs.find(x => x.week === w);
+  const kind = params.get("k") === "all" ? "all" : "new";
+  const lists = {all: c.leaders || [], new: c.champions || []};
+  const hall = (k, title) => lists[k].length ? `<h3 style="margin-top:40px">${title}</h3><ol class="hallist">${lists[k].map(x => `<li><span><b>${esc(x.name)}</b> ${esc(x.title)} · ${esc(x.artist)}</span><a class="btn" href="/badge/?w=${esc(x.week)}&amp;k=${k}">배지 보기</a></li>`).join("")}</ol>` : "";
+  const others = hall("all", "역대 오르골 차트 1위 배지") + hall("new", "역대 오르골 신곡 차트 1위 배지");
+  const list = lists[kind];
+  const w = params.get("w") || (list[0] && list[0].week);
+  const champ = list.find(x => x.week === w);
+  const label = KIND[kind].label;
   if (!champ) {
-    $("#bl").textContent = champs.length ? "이 주에는 신곡 1위 배지가 없습니다." : "아직 1위 배지가 없습니다. 배지는 2027년 1월 첫째 주 신곡 1위(1월 11일 발표)부터 드립니다.";
+    $("#bl").textContent = list.length ? `이 주에는 ${label} 배지가 없습니다.` : "아직 1위 배지가 없습니다. 배지는 2027년 1월 첫째 주 1위(1월 11일 발표)부터 드립니다.";
     $("#out").innerHTML = others;
     return;
   }
-  document.title = `${champ.name} 신곡 1위 배지 — 오르골 차트`;
-  $("#bt").textContent = `${champ.name} 신곡 1위 배지`;
-  $("#bl").textContent = `「${champ.title}」 ${champ.artist}, 오르골 신곡 차트 1위를 축하합니다. 배지 이미지를 내려받아 썸네일이나 앨범 소개에 자유롭게 쓰세요.`;
-  const blob = await draw(champ);
+  document.title = `${champ.name} ${label} 배지 — 오르골 차트`;
+  $("#bt").textContent = `${champ.name} ${label} 배지`;
+  $("#bl").textContent = `「${champ.title}」 ${champ.artist}, ${label}를 축하합니다. 배지 이미지를 내려받아 썸네일이나 앨범 소개에 자유롭게 쓰세요.`;
+  const blob = await draw(champ, kind, params.get("plain") === "1");
   const url = URL.createObjectURL(blob);
-  const file = `orgelchart-${champ.week}-new-no1.png`;
+  const file = `orgelchart-${champ.week}-${kind}-no1.png`;
   const link = "https://orgelchart.com/";
-  const line = `🏆 오르골 신곡 차트 ${champ.name} 1위 (AI 음악 차트) ${link}`;
-  $("#out").innerHTML = `<img src="${url}" width="400" height="400" alt="${esc(champ.name)} 오르골 차트 신곡 1위 배지: ${esc(champ.title)}, ${esc(champ.artist)}"><p class="acts"><a class="btn solid" href="${url}" download="${esc(file)}">배지 이미지 내려받기 (PNG)</a></p><p class="note">영상 설명란에 붙여 넣을 문구</p><p class="copyline" id="line">${esc(line)}</p><p class="acts"><button class="btn" id="copy" type="button">문구 복사</button><a class="btn" href="/">차트 보기</a></p>${others}`;
+  const line = kind === "all" ? `🏆 오르골 차트 ${champ.name} 1위 (AI 음악 차트) ${link}` : `🏆 오르골 신곡 차트 ${champ.name} 1위 (AI 음악 차트) ${link}`;
+  $("#out").innerHTML = `<img src="${url}" width="400" height="400" alt="${esc(champ.name)} ${label} 배지: ${esc(champ.title)}, ${esc(champ.artist)}"><p class="acts"><a class="btn solid" href="${url}" download="${esc(file)}">배지 이미지 내려받기 (PNG)</a></p><p class="note">영상 설명란에 붙여 넣을 문구</p><p class="copyline" id="line">${esc(line)}</p><p class="acts"><button class="btn" id="copy" type="button">문구 복사</button><a class="btn" href="/">차트 보기</a></p>${others}`;
   $("#copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(line); toast("복사했습니다"); } catch (_) { toast("문구를 길게 눌러 복사해 주세요"); }
   });

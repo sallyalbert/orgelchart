@@ -44,7 +44,7 @@ const wk = weeks.find(x => x.week === want) || weeks[0];
 const base = `/cards/${wk.week}/`;
 let cap = "";
 try { cap = await (await fetch(base + "caption.txt", {cache: "no-cache"})).text(); } catch (_) {}
-const NAMES = {"01-cover": "1. 표지", "02-chart": "2. 오르골 차트", "03-new": "3. 오르골 신곡 차트", "02-new": "2. 신곡 차트", "03-all": "3. 누적 차트", "04-submit": "4. 투고 안내", "05-outro": "5. 마지막 장"};  // 02-chart·03-new: 2026-12-19부터. 02-new·03-all: 그 전 주
+const NAMES = {"01-cover": "1. 표지", "02-chart": "2. 오르골 차트 TOP 5", "03-new1": "3. 이번 주 신곡 1위", "04-new": "4. 오르골 신곡 차트 HOT 5", "05-submit": "5. 투고 안내", "06-outro": "6. 마지막 장", "02-new": "2. 신곡 차트", "03-all": "3. 누적 차트", "04-submit": "4. 투고 안내", "05-outro": "5. 마지막 장"};  // 첫 줄: 2026-12-19부터 6장. 둘째 줄: 그 전 주 5장
 const label = f => { const k = f.replace(/\.png$/, ""); const m = k.match(/^story-poll-(\d+)$/); return NAMES[k] || (m ? `스토리 투표 ${m[1]}` : f); };
 out.innerHTML = `<h2>${esc(wk.name)}${wk.pilot ? " (시범)" : ""} 카드</h2>
 <p class="lead" style="margin-bottom:0">휴대폰에서는 그림을 길게 눌러 저장하세요. 카드 뉴스는 번호 순서대로 한 게시물에 올리고, 아래 게시 문안을 붙여 넣으세요.</p>
