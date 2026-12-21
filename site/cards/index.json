@@ -1,6 +1,19 @@
 {
  "weeks": [
   {
+   "week": "2026-12-14",
+   "name": "2026년 12월 셋째 주",
+   "pilot": true,
+   "files": [
+    "01-cover.png",
+    "02-chart.png",
+    "03-new1.png",
+    "04-new.png",
+    "05-submit.png",
+    "06-outro.png"
+   ]
+  },
+  {
    "week": "2026-12-07",
    "name": "2026년 12월 둘째 주",
    "pilot": true,
