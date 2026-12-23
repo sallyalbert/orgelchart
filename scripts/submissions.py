@@ -572,7 +572,9 @@ def selftest() -> int:
         return {"id": f"s{i}", "created_at": when, "data": {**ok, "youtube_url": url, "song_title": f"곡{i}", "artist": "새 아티스트",
                                                              "release_date": "2026-11-20", "email": "fan@example.com",
                                                              **(extra or {}), **kw}}
-    KIM = "UC65YWLte0L9y7GgaKqv_iVA"     # 김잉유: 명단(status=y)
+    # 시험용 명단 팀. 실제 명단(creators.csv)이 바뀌어도 시험이 깨지지 않게 가짜 채널을 더해 쓴다
+    TEAM = "UCteam"
+    roster = {**by_channel(), TEAM: [{"channel": TEAM, "creator": "시험 팀", "match": [], "exclude": ["남준"], "on": True, "ko": False}]}
     V = {
         "aaaaaaaaaa1": vid("새 노래 (Official MV)"),
         "aaaaaaaaaa2": vid("새 노래 커버"),
@@ -582,8 +584,8 @@ def selftest() -> int:
         "aaaaaaaaaa6": vid("新しい歌 MV"),
         "aaaaaaaaaa7": vid("도망친 개 EP.3"),
         "aaaaaaaaaa8": vid("사람 가수 MV", title_ch="BIGBANG"),
-        "aaaaaaaaaa9": vid("남준이형 노래 MV", ch=KIM, title_ch="김잉유"),
-        "aaaaaaaaab1": vid("다른 노래 MV", ch=KIM, title_ch="김잉유"),
+        "aaaaaaaaaa9": vid("남준이형 노래 MV", ch=TEAM, title_ch="시험 팀"),
+        "aaaaaaaaab1": vid("다른 노래 MV", ch=TEAM, title_ch="시험 팀"),
         "aaaaaaaaab2": vid("비공개 MV", privacy="unlisted"),
         "aaaaaaaaac1": vid("하나 MV", ch="UCcap"), "aaaaaaaaac2": vid("둘 MV", ch="UCcap"),
         "aaaaaaaaac3": vid("셋 MV", ch="UCcap"), "aaaaaaaaac4": vid("넷 MV", ch="UCcap"),
@@ -593,7 +595,7 @@ def selftest() -> int:
         **{f"aaaaaaaaaf{n}": vid(f"표시 {n} MV", ch=f"UCkind{n}") for n in range(1, 6)},
         # 승인·거절 시험
         "aaaaaaaaag1": vid("거절할 노래 MV", ch="UCrej"), "aaaaaaaaag2": vid("가짜 서명 노래 MV", ch="UCfake"),
-        "aaaaaaaaag3": vid("명단 팀 셋째 노래 MV", ch=KIM, title_ch="김잉유"),
+        "aaaaaaaaag3": vid("명단 팀 셋째 노래 MV", ch=TEAM, title_ch="시험 팀"),
     }
     subs = [sub(1, "https://youtu.be/aaaaaaaaaa1"), sub(2, "https://youtu.be/aaaaaaaaaa2"), sub(3, "https://youtu.be/aaaaaaaaaa3"),
             sub(4, "https://youtu.be/aaaaaaaaaa4", release_date="2025-12-01"), sub(5, "https://youtu.be/aaaaaaaaaa5"),
@@ -626,8 +628,8 @@ def selftest() -> int:
             print("ok " if ok_ else "XX ", k, st, (got[k]["reason"][:24] if k in got else ""))
         return got
 
-    # 1차: 운영자 결정 없음. 명단 밖 창작자의 곡은 기다림(wait), 명단(김잉유)은 바로 진입
-    r1 = evaluate(subs, [], fetch, load_rule_skip(), by_channel(), {}, today="2026-12-15")
+    # 1차: 운영자 결정 없음. 명단 밖 창작자의 곡은 기다림(wait), 명단(시험 팀)은 바로 진입
+    r1 = evaluate(subs, [], fetch, load_rule_skip(), roster, {}, today="2026-12-15")
     want1 = {"s1": "wait", "s2": "out", "s3": "out", "s4": "out", "s5": "out", "s6": "out", "s7": "out", "s8": "out",
              "s9": "out", "s10": "in", "s11": "out", "s12": "wait", "s13": "wait", "s14": "wait", "s15": "wait",
              "s16": "out", "s17": "out", "s18": "wait", "s20": "wait", "s21": "wait", "s22": "wait", "s23": "wait",
@@ -635,7 +637,7 @@ def selftest() -> int:
     g1 = check_status(r1, want1, "1차(결정 없음)")
     if "s19" in g1:
         print("XX  s19: 시작일 전 투고를 봄"); bad += 1
-    if g1["s10"]["creator"] != "김잉유" or g1["s10"]["entered"] != "2026-12-15":
+    if g1["s10"]["creator"] != "시험 팀" or g1["s10"]["entered"] != "2026-12-15":
         print("XX  s10 창작자·진입일", g1["s10"]["creator"], g1["s10"]["entered"]); bad += 1
     if not (r1["notes"].get("s1", {}).get("channel_title") == "새 채널" and r1["notes"]["s1"].get("ai")):
         print("XX  승인 요청 메일에 쓸 정보 없음"); bad += 1
@@ -655,7 +657,7 @@ def selftest() -> int:
     reviews, nbad = load_reviews(raw, sec)
     if nbad != 2 or reviews["s13"]["decision"] != "approve":
         print("XX  서명 검사", nbad, reviews.get("s13")); bad += 1
-    r2 = evaluate(subs, log, fetch, load_rule_skip(), by_channel(), reviews, today="2026-12-16")
+    r2 = evaluate(subs, log, fetch, load_rule_skip(), roster, reviews, today="2026-12-16")
     want2 = {"s1": "in", "s12": "in", "s13": "in", "s14": "in", "s15": "out", "s18": "in", "s20": "in", "s21": "in",
              "s22": "in", "s23": "in", "s24": "in", "s25": "in", "s26": "out", "s27": "wait"}
     g2 = check_status(r2, want2, "2차(승인·거절 뒤)")
