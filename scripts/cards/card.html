@@ -85,14 +85,12 @@ body{font-family:'Noto Sans KR',sans-serif;color:var(--ink);background:#fff;word
 .outro .url{margin-top:64px;align-self:flex-start;background:#fff;color:var(--red);border-radius:22px;padding:24px 40px;font-size:54px;font-weight:900}
 /* 투고 */
 .sub{padding:0 96px;display:flex;flex-direction:column;justify-content:center}
-.sub h1{font-size:84px;line-height:1.12}
-.sub .lead{font-size:40px;line-height:1.5;font-weight:700;color:var(--cream);margin-top:28px}
-.chk{list-style:none;padding:0;margin-top:44px;display:grid;gap:18px}
-.chk li{font-size:38px;font-weight:700;padding-left:58px;position:relative}
-.chk li::before{content:"✓";position:absolute;left:0;top:-2px;width:42px;height:42px;border-radius:50%;background:var(--sun);color:var(--red);display:grid;place-items:center;font-size:28px;font-weight:900}
-.sub .rule{margin-top:44px;background:rgba(0,0,0,.18);border-radius:20px;padding:24px 28px;font-size:32px;line-height:1.5}
+.sub h1{font-size:96px;line-height:1.12}
+.sub .lead{font-size:50px;line-height:1.5;font-weight:700;color:var(--cream);margin-top:40px}
+.sub .since{font-size:36px;font-weight:700;margin:28px 0 0}
+.sub .rule{margin-top:64px;background:rgba(0,0,0,.18);border-radius:20px;padding:32px 36px;font-size:38px;line-height:1.5}
 .sub .rule b{color:var(--sun)}
-.sub .how{font-size:38px;line-height:1.5;font-weight:700;margin:44px 0 0}
+.sub .how{font-size:42px;line-height:1.5;font-weight:700;margin:64px 0 0}
 .sub .url{margin-top:24px;align-self:flex-start;background:#fff;color:var(--red);border-radius:22px;padding:22px 36px;font-size:50px;font-weight:900}
 </style>
 </head>
@@ -134,7 +132,7 @@ if (s === "cover") {
   html = listCard(`오르골 신곡 차트 HOT <span class="n5">${TOP}</span>`, `발매 ${Math.round(c.newDays / 7)}주 이내 · 유튜브 누적 조회수 순`, topN(c.new));
 } else if (s === "submit") {
   const rule = "투고한 곡은 <b>조회수와 관계없이</b> 받고,<br>보내 주신 <b>커버로 소개</b>합니다.";
-  html = `<div class="card red sub"><h1 class="d">차트 진입을 원하시면<br>투고하세요.</h1><p class="lead">사람이 쓰고 AI가 부른<br>한국어 노래를 보내 주세요.</p><ul class="chk"><li>2026년 1월 1일부터 처음 공개된 곡</li><li>AI로 만들었다고 밝힌 오리지널 곡</li><li>상업적 이용이 가능한 곡</li></ul><div class="rule">${rule}</div><p class="how">아래 서식으로 투고하세요.</p><div class="url">orgelchart.com/submit</div></div>`;
+  html = `<div class="card red sub"><h1 class="d">차트 진입을 원하시면<br>투고하세요.</h1><p class="lead">사람이 쓰고 AI가 부른<br>한국어 노래를 보내 주세요.</p><p class="since">2026년 1월 1일 이후 공개된 곡</p><div class="rule">${rule}</div><p class="how">아래 서식으로 투고하세요.</p><div class="url">orgelchart.com/submit</div></div>`;
 } else if (s === "outro") {
   html = `<div class="card red outro"><h1 class="d">오르골 차트<br>전체 순위와<br>듣기는</h1><div class="url">orgelchart.com</div><p>순위는 매일 한 번 갱신됩니다</p></div>`;
 }
