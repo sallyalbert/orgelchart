@@ -51,7 +51,7 @@
 
 <div class="two">
 <div class="fld"><label for="f-date">발매일 <span class="req" aria-hidden="true">*</span></label><input id="f-date" name="release_date" type="date" min="2026-01-01" required aria-describedby="h-date"><p class="hint" id="h-date">처음 공개된 날. 2026년 1월 1일부터 나온 곡만 받습니다</p></div>
-<div class="fld"><label for="f-suno">수노 곡 링크 <span class="opt">(선택)</span></label><input id="f-suno" name="suno_url" type="url" inputmode="url" placeholder="https://suno.com/song/…" aria-describedby="h-suno"><p class="hint" id="h-suno">유료 플랜으로 만든 곡인지 확인하는 데만 씁니다</p></div>
+<div class="fld"><label for="f-suno">수노 곡 링크 <span class="opt">(선택)</span></label><input id="f-suno" name="suno_url" type="url" inputmode="url" placeholder="https://suno.com/song/…" aria-describedby="h-suno"><p class="hint" id="h-suno">상업적 이용이 가능한 곡인지 확인하는 데만 씁니다</p></div>
 </div>
 
 <div class="fld"><label for="f-mail">연락받을 이메일 <span class="req" aria-hidden="true">*</span></label><input id="f-mail" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" required aria-describedby="h-mail"><p class="hint" id="h-mail">검토 결과, 수록 알림, 순위 소식을 이 주소로 보냅니다. 다른 곳에는 쓰지 않습니다.</p></div>
@@ -59,7 +59,7 @@
 <fieldset class="box">
 <legend>확인해 주세요</legend>
 <label class="ck" for="c-ai"><input type="checkbox" id="c-ai" name="confirm_ai_made" value="예" required>AI(수노 등)로 직접 만든 곡입니다. <span class="req" aria-hidden="true">*</span></label>
-<label class="ck" for="c-paid"><input type="checkbox" id="c-paid" name="confirm_paid_plan" value="예" required>유료 플랜에서 만들어 상업적으로 쓸 수 있는 곡입니다. <span class="req" aria-hidden="true">*</span></label>
+<label class="ck" for="c-paid"><input type="checkbox" id="c-paid" name="confirm_paid_plan" value="예" required>상업적 이용이 가능한 곡입니다(수노 무료 플랜 곡은 받지 않습니다). <span class="req" aria-hidden="true">*</span></label>
 <label class="ck" for="c-ko"><input type="checkbox" id="c-ko" name="confirm_korean" value="예" required>한국어로 부른 곡입니다. <span class="req" aria-hidden="true">*</span></label>
 <label class="ck" for="c-list"><input type="checkbox" id="c-list" name="confirm_listing" value="예" required>오르골 차트에 곡 정보와 유튜브 링크를 올리는 데 동의합니다. <span class="req" aria-hidden="true">*</span></label>
 <p class="hint">투고한 곡도 조회수 말고 다른 <a href="/about/#g-rule">수록 기준</a>은 똑같이 봅니다. 영상 제목·설명·태그나 채널 소개 가운데 한 곳에 AI로 만들었다고 밝힌 오리지널 곡이어야 하며, 표기가 없으면 자동 확인에서 받지 못합니다.</p>
@@ -92,7 +92,7 @@
 <li>직접 만든 오리지널 곡(커버, 원곡 개사, 실존 인물 목소리 흉내는 받지 않음)</li>
 <li>곡 하나를 담은 영상(메들리·모음·반복재생 제외)</li>
 <li>한국어로 부른 곡</li>
-<li>유료 플랜에서 만든 곡(수노 무료 플랜과 v6-mini 곡은 받지 않음)</li>
+<li>상업적 이용이 가능한 곡(수노 무료 플랜과 v6-mini 곡은 받지 않음)</li>
 <li>조회수는 상관없습니다. 갓 나온 신곡도 됩니다</li>
 </ul>
 </div>
